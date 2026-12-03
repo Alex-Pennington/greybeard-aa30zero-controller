@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "profile_id": "UNVERIFIED_EXAMPLE",
+  "hardware_verified": false,
+  "physical_control_allowed": false,
+  "installed_bridge": {
+    "board": "Arduino Uno (owner reported)",
+    "firmware": "serial passthrough (owner reported)",
+    "host_baud": null,
+    "native_baud_documented": 38400,
+    "uart_selection": null,
+    "reset_behavior": null
+  },
+  "device_firmware": null,
+  "frx_count_mode": null,
+  "completion_behavior": null,
+  "rf_off_verified": false,
+  "independent_inhibit_verified": false,
+  "route_isolation_verified": false,
+  "safe_external_input_limit_dbm": null,
+  "calibration": null,
+  "timings_ms": {
+    "transaction": null,
+    "inter_record": null,
+    "observation_max_age": null
+  },
+  "approved_by": null
+}

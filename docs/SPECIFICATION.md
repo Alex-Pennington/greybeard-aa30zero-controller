@@ -1,0 +1,34 @@
+# System requirements — draft 0.1
+
+Evidence: D manufacturer documentation; O owner report; P proposed requirement; M actual measurement (none); U unknown. All requirements below are P. Initial system is Ubuntu host -> existing Uno passthrough -> AA-30.ZERO -> isolated test load. No antenna sharing, radio control, RF switch implementation or live serial access in M1.
+
+| ID | Requirement |
+|---|---|
+| AA-01 | Abstract clock, transport, safety observations and storage; mock only in M1. |
+| AA-02 | Preserve existing Uno and AA-30.ZERO firmware; no flash, automatic reset or discovery. |
+| AA-03 | Boot, reset, disconnect and unknown profile deny measurement permission. |
+| AA-04 | Treat identification separately from RF-producing FRX; no implicit sweep on connection. |
+| AA-05 | Validate integer Hz center/span and endpoints against 60,000–30,000,000 Hz inclusive; reject ambiguous half-Hz endpoints unless explicitly supported. |
+| AA-06 | Bound records, input lines, sample count and time; synthetic limits configurable and not assumed hardware maxima. |
+| AA-07 | Require explicit operator request and independently observed safe isolated route, transmitter inhibit and no external RF before synthetic sweep permission. |
+| AA-08 | Any stale/invalid interlock, route mismatch, unexpected RF or link failure latches fault; never rely on software to protect analyzer input. |
+| AA-09 | One transaction outstanding; require FQ/SW acknowledgments and current session before FRX. No automatic sweep retry. |
+| AA-10 | Strict parser accepts finite frequency MHz, R/X ohms; preserves raw fields, rejects malformed, nonfinite and invalid ranges. |
+| AA-11 | Distinguish N vs N+1 sample semantics by explicit tested firmware profile; unknown count/completion remains incomplete. |
+| AA-12 | Track monotonic frequency sequence and endpoints with explicit tolerance; reject duplicates, cross-session data, unexpected lines and count overrun. |
+| AA-13 | Preserve partial data as incomplete and quarantined on timeout, cancel or disconnect. No synthetic replacement values. |
+| AA-14 | No assumed FRX abort command or RF-off confirmation from timeout, USB disconnect or completed data. Maintain inhibit until independently safe. |
+| AA-15 | Derive complex impedance, magnitude, phase, reflection coefficient, SWR and return loss using explicit positive reference impedance; invalid/undefined results flagged. |
+| AA-16 | Calibration and measurement plane, adapters, environmental context, firmware and uncertainty recorded; no invented accuracy. |
+| AA-17 | Export bounded raw/derived CSV plus metadata JSON, completion and validity flags, simulated/real provenance; no station records in Git. |
+| AA-18 | Keep historical comparisons/Smith charts separate from operational permission; low-power measurements do not certify high-power matching. |
+| AA-19 | No auto rearm, restart, route transfer or analyzer sweep after reboot, timeout or fault; explicit safe acknowledgement only. |
+| AA-20 | Independent hardware protection, approved isolation and manual bench signoff required before shared-antenna use; no high-power inline connection. |
+| AA-21 | No RF payload recording, live stations, automatic sounding or unattended measurement in M1. |
+| AA-22 | Keep scanner/antenna analyzer independent of SG-500, SG-235, AT-AUTO permission logic; no companion modification without separate review. |
+
+## Model
+DISARMED (default), IDENTIFY (mock passive command), CONFIGURE (mock settings), READY (profile and safe fixture valid; no sweep yet), MEASURING (explicit synthetic request, bounded transaction), COMPLETE (validated record set), STOPPING (inhibit retained, RF state unknown until independent evidence), FAULT (latched). Never return from FAULT to READY automatically; acknowledgment returns DISARMED. Event order: fault/inhibit > stop > session/context changes > operator request > measurements. Unknown is not false. Measurement completion is not proof of RF absence.
+
+## Math
+Z=R+jX; |Z|=hypot(R,X); phase=atan2(X,R); Gamma=(Z-Z0)/(Z+Z0); SWR=(1+|Gamma|)/(1-|Gamma|) for |Gamma|<1; return loss=-20 log10(|Gamma|). At perfect match return loss is infinite (represent explicitly, not JSON Infinity); at |Gamma|=1 SWR infinite; invalid/passivity violations flagged, not clamped. Reference impedance 25/50/75/100 ohms documented; default synthetic 50, no hardware configuration inferred. Derived SWR outside published 1–100 range labelled beyond specified range. Measurement uncertainty and plane matter. Resonance is a reactance zero crossing, not necessarily low SWR; bandwidth must identify threshold and sampled bounds. Cable fault distance deferred pending calibrated frequency sampling and velocity factor evidence.
