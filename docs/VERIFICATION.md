@@ -26,3 +26,43 @@ Host-only synthetic acceptance. Use fake clock, independent mock safety inputs a
 | T20 | diagnostic result never grants transmitter permission or changes companions | 18,20–22 |
 
 Physical gates (not authorized by this plan): B01 inventory Uno and analyzer, preserve firmware; B02 isolated power/serial and reset characterization; B03 passive load fixture, no transmitter connected, explicit owner approval for RF measurement; B04 verify count/timeout/completion and independent RF-off evidence; B05 known-load calibration/repeatability and uncertainty; B06 future shared-antenna isolation and independent hardware inhibit qualified with appropriate non-destructive tests; B07 integration and final qualified review. Record actual PASS/FAIL/BLOCKED/NOT RUN. M1 cannot certify physical safety. Never expose analyzer to high power to test protection.
+
+## M1 host results — 2026-12-07, branch feat/m1-host-tool
+
+Command, from the repo root: `python3 -m unittest discover -s tests -v`. Python 3.12.3, standard library only. All tests are offline: MockTransport, FakeClock and MockSafety. No serial port, device enumeration or network access. Verbatim summary: `Ran 139 tests in 1.107s` / `OK`, exit 0. These are simulated results only. They certify no physical behaviour (see the physical gates above).
+
+| ID | Test file (tests/) | Tests | Result |
+|---|---|---|---|
+| T01 | test_t01_boot_unknown_profile.py | 7 | PASS |
+| T02 | test_t02_identify_no_frx.py | 4 | PASS |
+| T03 | test_t03_request_bounds.py | 5 | PASS |
+| T04 | test_t04_interlock_denies.py | 7 | PASS |
+| T05 | test_t05_ack_gating.py | 7 | PASS |
+| T06 | test_t06_framing.py | 8 | PASS |
+| T07 | test_t07_record_parse.py | 3 | PASS |
+| T08 | test_t08_profiles_n_n1.py | 6 | PASS |
+| T09 | test_t09_count_sequence.py | 11 | PASS |
+| T10 | test_t10_partial.py | 5 | PASS |
+| T11 | test_t11_late_records.py | 5 | PASS |
+| T12 | test_t12_match.py | 2 | PASS |
+| T13 | test_t13_analytic.py | 4 | PASS |
+| T14 | test_t14_edge_invalid.py | 7 | PASS |
+| T15 | test_t15_calibration_reference.py | 4 | PASS |
+| T16 | test_t16_export_roundtrip.py | 5 | PASS |
+| T17 | test_t17_fault_during_sweep.py | 5 | PASS |
+| T18 | test_t18_protocol.py | 8 | PASS |
+| T19 | test_t19_seeded_sequences.py | 3 | PASS |
+| T20 | test_t20_no_permission_no_companions.py | 4 | PASS |
+| A01 | test_serial_adapter.py: approval token, pre-open checks, one sweep, no write after frx, run against a mock only | 15 | PASS |
+| A02 | test_kiosk_cli.py: kiosk `sweep` and `jsonl` CLI | 11 | PASS |
+| A03 | test_b03_replay.py: synthetic replay of BENCH_RECORD BR-2026-12-07-03; SWR 1.179175 against 50 ohm for 58.825234−j1.480794 | 3 | PASS |
+
+How each test meets its requirement:
+- **T19.** It runs 10 fixed seeds × 3 profiles × 200 weighted random events. The sequences reach every state, including MEASURING, COMPLETE and STOPPING, and send frx 20, 20 and 14 times. Invariants are checked after every event. Two runs with the same seed give identical histories and byte traces.
+- **Mutation check.** Four injected defects were each caught by at least one failing test:
+  - the silent window ignoring bytes;
+  - a missing ACK being allowed to proceed;
+  - `measure` ignoring safety observations;
+  - the bench profile completing without `OK`.
+- **Serial adapter.** It was tested only against MockTransport. `PySerialTransport.open()` has never run, so its behaviour on hardware is NOT DETERMINABLE from this suite.
+- **Not covered.** Resonance and bandwidth analysis (SPECIFICATION Math) is not implemented and has no test.

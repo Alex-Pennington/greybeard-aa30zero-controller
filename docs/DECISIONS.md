@@ -72,3 +72,14 @@ Record decision, evidence, approval and linked tests; all unknown physical value
 
 - **D04 evidence (B03, 2026-12-07).** `frx2` with `fq14500000` and `sw1000000` returned 3 records, at 14.0, 14.5 and 15.0 MHz, followed by `OK` (BENCH_RECORD BR-2026-12-07-03). This is N+1 inclusive for firmware 150, from one observation. `fq` and `sw` each returned `OK`, with no echo.
 - **D05.** Whether RF stops after the trailing `OK` is NOT DETERMINABLE, because there was no independent observer.
+
+## Host tool and serial adapter — 2026-12-07
+
+- **Scope.** Alex chose "Build the kiosk host tool" on 2026-12-07, relayed by the coordinator in the worker brief. The brief asks for a real serial adapter. HANDOFF.md says "No real serial adapter", and the brief supersedes it for this branch only. HANDOFF.md is unchanged.
+- **Dependency.** `host/greybeard_aa30zero/serial_adapter.py` is the only module that imports pyserial, and it does so only inside `PySerialTransport.open()`. The rest of the package uses the standard library only. T20 and `tests/test_serial_adapter.py` check both rules.
+- **Run discipline.** The adapter runs one sweep per explicit call:
+  - It needs a per-run approval token. The token is validated, then consumed after the pre-open checks and before the open, as in `bench_b03_sweep.py`.
+  - It takes an explicit port only, with no enumeration.
+  - It never sweeps at startup, and never loops, schedules or retries.
+- **D10 (host interface).** The kiosk interface is `python3 -m greybeard_aa30zero sweep`, as described in host/README.md. Integration into greybeard-ale-public is described there and is not built.
+- **Open.** Running the adapter against the device is a new RF stimulus, and the B03 override covers no other sweep (see "B03 override" above). A real run needs Alex's approval for that run. The token's attestations record the bench conditions from RF_PLAN.md §3. They are not independent evidence of isolation or RF-off (D05 still stands).
