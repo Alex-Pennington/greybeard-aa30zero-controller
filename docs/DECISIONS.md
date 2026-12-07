@@ -15,3 +15,60 @@
 | D11 | license and release policy |
 
 Record decision, evidence, approval and linked tests; all unknown physical values remain null. Owner report O confirms existing Uno passthrough, not actual sketch or baud. No license implied.
+
+## Evidence recorded 2026-12-07
+
+- **D01, bridge firmware.** Alex ruled on 2026-12-07, in the question dialog, that the Uno runs RigExpert's stock AA-30.ZERO Uno passthrough example ("Stock RigExpert example"). The firmware was not read back, so this is owner evidence, not a measurement. Two stock variants exist, and which one is installed is NOT DETERMINABLE:
+  - The official repo sketch [1] uses SoftwareSerial.
+  - The manufacturer page [2] compiles with `HW_SERIAL` defined. It copies pins directly, D4 to D1 and D0 to D7, and calls no `Serial.begin`. Its `#else` branch matches [1].
+- **D02, host baud.** 38400 8N1 on the Uno's hardware `Serial` (D0/D1, USB), per `AA-30_ZERO_serial_repeater.ino:16` `Serial.begin(38400)` in [1].
+  - The analyzer side is SoftwareSerial at 38400, RX on D4 and TX on D7 (`:11`, `:14`). This matches the analyzer's default UART2, with TX2 on D4 and RX2 on D7 [2].
+  - The `HW_SERIAL` variant in [2] does not set a rate. It is rate-transparent, so the host must also run at the analyzer's 38400.
+  - The 115200 figure in [2] appears only in a Processing host sample; the repo's Processing sketch [1] opens the port at 38400.
+  - The local schematic (`rigexpert_aa-30-zero_schematic.pdf`, msc-handoff manuals) shows UART1 and UART2 nets and a selector, and gives no rate.
+  - Still unverified: the actual jumper position, the 8N1 framing and the reset behaviour on this unit. The Uno USB identity is in BENCH_RECORD BR-2026-12-07-01.
+- **D03.** Firmware version: not established, because B02 was NOT RUN. *Superseded the same day:* B02 ran once, and the analyzer gave no reply to `ver` (BENCH_RECORD BR-2026-12-07-01). The firmware version, command case and echo are still not established.
+- **Bench tool dependency.** pyserial (3.5, distro) is for the bench tool, and the M1 core stays stdlib-only. No bench tool was written, because B02 was held. *Superseded the same day:* `host/bench_b02_ver.py` was written and run once, after the coordinator revised the gate.
+- **Licence of sources.** [1] declares no licence, so it is cited by URL and not filed here. [2] is a manufacturer web page, so it is cited, not copied.
+
+[1] RigExpert Ukraine Ltd., "AA-30.ZERO", GitHub repository RigExpertDev/AA-30.ZERO, no licence declared, commit e3ae122. https://github.com/RigExpertDev/AA-30.ZERO
+
+[2] RigExpert, "Getting started with the ZERO", web page. https://old.rigexpert.com/products/antenna-analyzers/aa-30-zero/getting-started-with-the-zero/ (fetched via the Wayback Machine snapshot 20260716105137, because the live page returns HTTP 403)
+
+## D01 update — 2026-12-07
+
+- **Flash ruling, Alex's, 2026-12-07, question dialog (relayed by the coordinator):** "flash it with the standard template rig expert suggests". For RigExpert's `AA-30_ZERO_serial_repeater.ino` only, this overrides the repo's "never flash the installed Uno bridge" (AGENTS.md:4, SPECIFICATION AA-02). AGENTS.md is unchanged.
+- **Evidence that supersedes the 2026-12-07 "stock example installed" entry above.** A flash readback (BENCH_RECORD BR-2026-12-07-02) shows the Uno holds a load-cell calibration program with HX711 strings. It does not hold a RigExpert bridge. Owner report O1 and the "Stock RigExpert example" ruling therefore do not describe the installed firmware.
+- **Effect on D02.** The installed program's serial rate is NOT DETERMINABLE. 38400 remains the stock bridge's rate, not this board's current rate.
+- **Status.** The flash was held before any write, pending the owner's decision with this evidence. The backup is kept privately.
+
+## D01/D02/D03 update — 2026-12-07, after the flash
+
+- **D01.** Alex ruled, with the HX711 backup evidence in front of him: "It's the analyzer's Uno: flash". The Uno now runs RigExpert's stock `AA-30_ZERO_serial_repeater.ino`, commit e3ae122, built with arduino:avr 1.8.8 (3120 bytes). This was read back and verified against the build hex (BENCH_RECORD BR-2026-12-07-02). The previous program is kept as a private backup.
+- **D02.** Host 38400 8N1 is now measured: B02 got a valid reply at that rate. The analyzer side is the sketch's SoftwareSerial, RX on D4 and TX on D7. Inference: because a reply arrived over D4/D7, the analyzer is on its default UART2. The jumper was not inspected. The reset behaviour is still unverified.
+- **D03.** `ver` returned `AA-30 ZERO 150` with CRLF, no echo, and accepted lowercase. The firmware string is "150". Case handling for other commands and their echo behaviour are not established, and fq, sw and frx stay held.
+
+## B03/B04 ruling — 2026-12-07
+
+- **Alex, 2026-12-07, in his own words, relayed by the coordinator:** "no need to be so worried, I have used this device before. plese proceed. it i need to i wull unplug it."
+- **Coordinator's reading, not his words.** This approves B03, the first sweep (`fq14500000`, `sw1000000`, `frx2`) into the dummy load, as drafted in RF_PLAN.md §3. Alex is the RF-off method, by unplugging the Uno's USB. He accepts that no independent RF observer exists today.
+- **B04 is WAIVED BY OWNER, not passed.** There is still no independent RF-off evidence, and whether RF stops after FRX remains NOT DETERMINABLE.
+- **Tool.** `host/bench_b03_sweep.py` requires a single-use token naming this ruling and consumes it before opening the port. It was not run when written. The run waits for the coordinator's go after the RF_PLAN review.
+
+## B03 override of repo safety clauses — 2026-12-07, this one sweep only
+
+- **Override.** A separate review of RF_PLAN.md raised gate objections. The coordinator ruled that Alex's verbatim B03 ruling above answers them and overrides them for the single B03 sweep (`fq14500000`, `sw1000000`, `frx2`, into the dummy load). The clauses overridden are:
+  - AGENTS.md:4: "M1 is offline host simulation only ... or RF."
+  - AGENTS.md:6: "No physical connection or active test without separate owner approval and independent safety review."
+  - SPECIFICATION.md:13 (AA-07): "independently observed safe isolated route, transmitter inhibit and no external RF before ... sweep permission."
+  - SPECIFICATION.md:20 (AA-14): "No assumed FRX abort command or RF-off confirmation ... Maintain inhibit until independently safe."
+  - HARDWARE.md:18: the RF safety boundary.
+- **Scope of the override.** It covers no other sweep and no other stimulus. AGENTS.md is unchanged.
+- **N vs N+1.** The sources conflict:
+  - RigExpert's FRX10 example returns 11 rows, which is N+1 ([2], `wb_old.html.txt:127-148`).
+  - WB9RAA's sketch on the same page says "frx3 returns 3 lines BEGIN,CENTER,END", which is N (`wb_old.html.txt:454`).
+
+  The tool therefore accepts 2 or 3 records for `frx2` and reports which it saw. A trailing `OK` is recorded as a trailing reply, not as a malformed record.
+
+- **D04 evidence (B03, 2026-12-07).** `frx2` with `fq14500000` and `sw1000000` returned 3 records, at 14.0, 14.5 and 15.0 MHz, followed by `OK` (BENCH_RECORD BR-2026-12-07-03). This is N+1 inclusive for firmware 150, from one observation. `fq` and `sw` each returned `OK`, with no echo.
+- **D05.** Whether RF stops after the trailing `OK` is NOT DETERMINABLE, because there was no independent observer.

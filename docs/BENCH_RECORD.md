@@ -1,3 +1,189 @@
 # Blank bench record — not an authorization
 
 Record ID/date/operator/reviewer; gate and explicitly approved scope; redacted device/Uno versions and existing bridge evidence; host OS and USB settings; supply and wiring; isolated fixture and independent transmitter isolation; known passive loads/instruments/calibration/uncertainty; reference plane/adapters; approved stimulus and limits; raw command/response trace (no station data); count/completion/RF-off evidence; measured impedance/error/repeatability; result PASS/FAIL/BLOCKED/NOT RUN; deviations, corrective action, next approved gate. Keep real records private. Stop on unexpected RF, unsafe route, lost inhibit, incorrect voltage, abnormal behavior or invalid observations. No test involving transmitter power at analyzer input.
+
+## BR-2026-12-07-01 — B01 inventory, B02 identification
+
+- **Approval:** Alex, 2026-12-07, question dialog, relayed by the coordinator. Scope B01 and B02 only. No RF; no `fq`, `sw` or `frx`. B03 and B04 held.
+- **Independent safety review (AGENTS.md:6):** none named in the approval. The B02 session was not run, so this question was never reached. *Superseded 2026-12-07:* the coordinator ruled that the B01/B02 plan went through a separate agent's adversarial review before Alex approved it. That covers AGENTS.md:6 for this non-RF step only, and the RF gates stay held.
+- **Operator:** coding agent, read-only host inspection. **Reviewer:** none.
+- **Host:** Saga, Ubuntu 24.04.5 LTS, kernel 6.8.0-147-generic. pyserial 3.5 (distro) installed, not used.
+- **Fixture (owner report, not observed by the agent):** a dummy load is on the analyzer SMA, and there is no transmitter path.
+
+### B01 — read-only inventory: BLOCKED
+
+Sources were sysfs, `udevadm info` and `/dev/serial` listings. The tty was never opened.
+
+| Item | Observed |
+|---|---|
+| Node | `/dev/ttyACM0`, `root:dialout 0660`, the only `ttyACM*`/`ttyUSB*` present |
+| sysfs | `/sys/devices/pci0000:00/0000:00:14.0/usb1/1-10/1-10:1.0` |
+| VID:PID | `2341:0043` (udev hwdb: "Arduino SA", "Uno R3 (CDC ACM)") |
+| bcdDevice / speed / power | `0001` / 12 Mbit/s / 100 mA |
+| Manufacturer string | `Arduino (www.arduino.cc)` |
+| Product string | empty in sysfs; udev `ID_MODEL=0043` |
+| Driver | `cdc_acm` |
+| by-id | `/dev/serial/by-id/usb-Arduino__www.arduino.cc__0043_<SERIAL-REDACTED>-if00` |
+| USB serial number | redacted |
+| `ID_MM_DEVICE_IGNORE` | **absent** on the tty, the USB interface (`1-10:1.0`) and the USB device (`1-10`) |
+| `ID_MM_CANDIDATE` | `1` on the tty |
+| ModemManager | `active`. `mmcli -L`: "No modems were found". Journal 08:46:36: `couldn't check support for device '.../usb1/1-10': not supported by any plugin` |
+| Other openers | `fuser /dev/ttyACM0` reported none (rc 1) |
+
+`/etc/udev/rules.d/70-snap.snapd.rules:690` reads `ATTRS{idVendor}=="2341", ENV{ID_MM_DEVICE_IGNORE}="1"`, inside a block gated at lines 607-609 to `SUBSYSTEM=="usb"`, `DEVTYPE=="usb_device"`. The property is nonetheless absent on every node of this device. Why the rule did not take effect is NOT DETERMINABLE from a read-only inspection. Whether ModemManager opened the port or sent probe bytes before rejecting it is also NOT DETERMINABLE: the journal at its default level holds only the single line above.
+
+Firmware was not read back, and nothing was flashed or modified. Saga's udev and ModemManager configuration were left unchanged.
+
+**Result: BLOCKED.** The brief's stop condition is met: the ModemManager ignore property is absent. **Deviation:** none. **Corrective action:** a decision on ModemManager exclusion for this device. The change is outside this worker's scope.
+
+**Gate revision, 2026-12-07, coordinator ruling (Saga config not changed).** The original stop condition (property absent) was replaced by four checks run immediately before the open, on this evidence:
+
+- ModemManager rejected the device at 08:46:36 ("not supported by any plugin").
+- The kernel log shows a single enumeration of `usb 1-10`, at 08:46:32.
+- `fuser` shows no holder.
+
+Whether ModemManager sent probe bytes to the port between 08:46:32 and 08:46:36 is NOT DETERMINABLE. Inference: AT probe bytes are not the documented RF command. Of the native commands, only `frx` is classed as active RF (NATIVE_PROTOCOL.md:10, `frx<N>` "ACTIVE RF sweep"). The analyzer's response to arbitrary bytes is not documented.
+
+**Revised result: PASS with deviation.** The inventory is complete. The deviation is that `ID_MM_DEVICE_IGNORE` is absent, and the absence was accepted by the coordinator's gate revision. The original BLOCKED result above stands for the original stop condition.
+
+### B02 — single `ver` session: NOT RUN
+
+The session was held because B01 is blocked. No port was opened, and no bytes were sent or received. Reset behaviour was not observed. The host baud for the run would have been 38400 8N1 (see DECISIONS.md D02).
+
+*Superseded the same day by the run below, after the gate revision.*
+
+### B02 — single `ver` session, run 2026-12-07: FAIL (no identification)
+
+**Pre-open gates.** All four were checked in the same shell invocation as the run, immediately before it:
+
+1. One candidate, `2341:0043`.
+2. `fuser /dev/ttyACM0`: no holder.
+3. `mmcli -L`: "No modems were found".
+4. `journalctl -k` showed no `usb 1-10`/`ttyACM` lines since 08:46:33.
+
+**Tool.** `host/bench_b02_ver.py` (pyserial 3.5), run as `python3 -I host/bench_b02_ver.py /dev/ttyACM0 bench/private/b02-ver-20261207.jsonl`, exit 0.
+
+**Settings.** One open at 38400 8N1, with no flow control. The port opened with DTR asserted, as is pyserial's default. Session wall clock: 08:56:17Z to 08:56:23Z.
+
+**Bytes sent.** Exactly once: `76 65 72 0d 0a` (`ver` CR LF). Nothing else was written.
+
+**Trace.** Times are monotonic seconds from just before `open()`:
+
+| t (s) | event | bytes (hex) |
+|---|---|---|
+| 0.000445 | open | |
+| 1.696388 | rx | `22 28 46 40 2e e1` (`"(F@.` then 0xE1) |
+| 3.007361 | tx | `76 65 72 0d 0a` |
+| 6.017164 | close, after 3 s with no rx after the send | |
+
+**Response to `ver`.** None. Zero bytes arrived between the send and the close. The 6 bytes received during the silent window are not a recognisable `AA-30 ZERO` line. Their origin is NOT DETERMINABLE. Possible sources include a line transient during the Uno reset or bootloader, and analyzer output at a different rate; both are inference only. There was no retry and no second session.
+
+**Reset observation.** Indirect only. The DTR-asserting open is expected to reset an Uno R3, and the 6-byte burst at 1.70 s falls inside the expected bootloader window. Neither the LEDs nor the board were observed. After the run, the kernel log showed no re-enumeration of `usb 1-10`, `mmcli -L` reported no modems, ModemManager logged nothing, and `fuser` showed no holder.
+
+**Cause of the missing reply.** NOT DETERMINABLE from this session. Unverified factors:
+- which stock variant is installed (D01);
+- the analyzer's UART jumper (D02);
+- analyzer power;
+- the bridge wiring.
+
+The 38400 rate rests on the stock source, not on a measurement.
+
+**Result: FAIL.** The procedure executed as approved, but the identification objective was not met. **Deviations:** the pre-open gate was revised as described above, and the silent window was 3.0 s, longer than the 2.5 s minimum. **Raw log:** `bench/private/b02-ver-20261207.jsonl` and `.raw`, private and not in Git. **Next:** none authorised. Any further session needs new approval.
+
+## BR-2026-12-07-02 — bridge reflash (held) and flash backup
+
+- **Approval:** Alex, 2026-12-07, question dialog, relayed by the coordinator: "flash it with the standard template rig expert suggests". The coordinator added a flash readback before any write.
+- **Sketch:** RigExpert `AA-30_ZERO_serial_repeater.ino` from https://github.com/RigExpertDev/AA-30.ZERO , commit e3ae122 (master's head when re-fetched), sha256 `59a8ef38c61097e6a6d2febcac675691f2851c298b53f275bb7e2acec1d66323`. It is byte-identical to the earlier fetch. Kept in `bench/private/sketch/` and not committed, because the repo declares no licence.
+- **Toolchain:**
+  - arduino-cli 1.5.0 and core `arduino:avr@1.8.8` (avr-gcc 7.3.0-atmel3.6.1-arduino7, avrdude 8.0.0-arduino1), installed under `~/.arduino15`.
+  - `TMPDIR` and `--build-path` were set under `bench/private/`. `--build-cache-path` is deprecated in this version.
+  - Compile: `--fqbn arduino:avr:uno`, rc 0. The sketch uses 3120 bytes of flash (9%) and 301 bytes of globals. Hex sha256 `574e9facc1513d082adacae5828a4a4b77fae798d4286ba562f602f41f1adb50`.
+- **Pre-flash gates (09:10Z):** all four passed:
+  1. One device, `2341:0043`.
+  2. `fuser`: no holder.
+  3. `mmcli -L`: "No modems were found".
+  4. No `usb 1-10` lines since 08:46:33.
+- **Backup:** started 09:10:25Z with `avrdude -C <core>/etc/avrdude.conf -p atmega328p -c arduino -b 115200 -P /dev/ttyACM0 -U flash:r:bench/private/uno-flash-backup-20261207.hex:i`, rc 0, "Reading | 100% 4.28s", 32768 bytes. File sha256 `f5aa04f1a2b2054fc5f82505af1be4237e42d2c258c2d4f5030f3bac5e725ed3`. Private, not in Git.
+- **Backup content (read-only analysis):**
+  - The application area is used up to 21204 bytes, and the bootloader region (0x7E00 and up) holds 496 non-FF bytes.
+  - The compiled stock sketch does **not** match the backup.
+  - The application strings are those of a load-cell calibration program, for example "Start calibration:", "Remove any load applied to the load cell.", "Timeout, check MCU>HX711 wiring and pin designations".
+  - **The installed firmware is not a serial passthrough.** This contradicts O1 (REFERENCES.md:7).
+  - Inference, not verified: this is consistent with B02 getting no `ver` reply, and the 6-byte burst may be that program's start-up output at another rate.
+  - Whether this Uno is the board that carries the AA-30.ZERO is NOT DETERMINABLE from the host.
+- **Upload: NOT RUN.** It was held by this worker before any write, because the backup contradicts the premise of the ruling (a failed passthrough bridge), and the overwrite would erase a different program. The board flash is unchanged.
+- **B02 post-flash rerun: NOT RUN**, because there was no flash.
+
+*Superseded the same day by the upload and rerun below.*
+
+### Upload, 2026-12-07, after Alex's second ruling
+
+- **Ruling:** Alex, 2026-12-07, question dialog, relayed by the coordinator, made with the HX711 backup evidence in front of him: "It's the analyzer's Uno: flash".
+- **Pre-flash gates:** all four passed again. The backup was unchanged (sha256 `f5aa04f1…25ed3`).
+- **Upload, one attempt (09:14:20Z to 09:14:23Z):** `arduino-cli upload --fqbn arduino:avr:uno -p /dev/ttyACM0 --input-dir bench/private/build --verbose`, rc 0.
+  - avrdude 8.0-arduino.1 reported "Device signature = 1E 95 0F", bootloader "HW Version 3, FW Version 4.4", and "3120 bytes of flash written".
+  - **Deviation:** arduino-cli passes `-V` (no verification) unless `--verify` is given, so the upload itself did not verify.
+- **Separate read-only verification (09:14:34Z):** `avrdude ... -U flash:v:<build>/AA-30_ZERO_serial_repeater.ino.hex:i`, rc 0, "3120 bytes of flash verified". This was a read only, with no second write.
+- **Result: PASS.** The Uno now runs RigExpert's stock repeater, commit e3ae122. The backup of the previous load-cell program is kept privately.
+
+### B02 rerun after the flash, 2026-12-07: PASS
+
+- **Gates:** all four passed immediately before the open. `host/bench_b02_ver.py` was unchanged.
+- **Session:** `python3 -I host/bench_b02_ver.py /dev/ttyACM0 bench/private/b02-ver-20261207-postflash.jsonl`, rc 0, 09:14:41Z to 09:14:47Z, 38400 8N1, one open.
+- **Bytes sent:** once, `76 65 72 0d 0a` (`ver` CR LF). Nothing else was written.
+
+| t (s) | event | bytes (hex) |
+|---|---|---|
+| 0.000277 | open | |
+| 3.011131 | tx | `76 65 72 0d 0a` |
+| 3.031394 | rx | `41 41 2d 33 30 20 5a 45 52 4f 20 31 35 30 0d 0a` |
+| 6.034278 | close, after 3 s with no further rx | |
+
+- **Verbatim reply:** `AA-30 ZERO 150\r\n`, 16 bytes, about 20 ms after the send. The command was not echoed. The reply is CRLF-terminated, and the lowercase command was accepted.
+- **Silent window:** no bytes were received. **Reset:** indirect only, since the DTR-asserting open is expected to reset the Uno, and the board was not observed.
+- **After the session:** no re-enumeration of `usb 1-10`, `mmcli -L` reported no modems, ModemManager logged nothing, and `fuser` showed no holder.
+- **Result: PASS.** Deviations: the pre-open gate revision, as for the first session.
+
+## BR-2026-12-07-03 — B03 first sweep and B04
+
+- **Approval for B03:** Alex, 2026-12-07, in his own words, relayed by the coordinator: "no need to be so worried, I have used this device before. plese proceed. it i need to i wull unplug it." The coordinator reads this as approval of B03, with Alex as the RF-off method (USB unplug) and no independent observer.
+- **B04: WAIVED BY OWNER.** This is not PASS. No independent RF-off evidence was taken.
+- **B03: NOT RUN yet.** The tool `host/bench_b03_sweep.py` was written and dry-run offline against a fake serial object only: no port and no hardware. It waits for the coordinator's go. *Superseded by the run below.*
+- **RF state note.** RF state is UNKNOWN whenever the board is powered, not only after `frx`. RigExpert's page says the analyzer can be automated to "perform periodic measurements immediately after the power is applied" ([2], `wb_old.html.txt:117`). This is a record note, not a tool gate.
+- **Token.** `bench/private/approvals/B03.json`, bound to this record ID, records Alex's ruling as relayed by the coordinator from his own message. It is single-use: the tool refuses if `B03.json.used` exists or the log exists.
+- **Repo clauses overridden for this sweep:** see DECISIONS "B03 override".
+
+### B03 run, 2026-12-07: PASS (single sweep into the dummy load)
+
+- **Go:** the coordinator, after the RF_PLAN review, under Alex's ruling above.
+- **Session:** `python3 -I host/bench_b03_sweep.py /dev/ttyACM0 bench/private/approvals/B03.json bench/private/b03-sweep-20261207.jsonl`, 09:21:20Z to 09:21:29Z, exit 0.
+  - The four gates passed. The token was consumed to `B03.json.used`.
+  - The offline fake-serial tests passed before the run.
+
+| t (s) | dir | bytes |
+|---|---|---|
+| 3.005546 | tx | `ver\r\n` |
+| 3.025796 | rx | `AA-30 ZERO 150\r\n` |
+| 3.026123 | tx | `fq14500000\r\n` |
+| 3.046274 | rx | `OK\r\n` |
+| 3.046605 | tx | `sw1000000\r\n` |
+| 3.066939 | rx | `OK\r\n` |
+| 3.067268 | tx | `frx2\r\n` (no write after this) |
+| 3.148627-3.311435 | rx | records and the trailing reply below, in 4 chunks |
+
+Verbatim records, in MHz, ohm and ohm:
+
+```
+14.000000,58.825234,-1.480794
+14.500000,58.913628,-1.477532
+15.000000,58.842029,-1.621352
+OK
+```
+
+- **Count and completion.** Three records against `frx2`, which is the **N+1** profile and agrees with the FRX10 example. The trailing `OK` arrived with the last record, 244 ms after `frx`. The port closed after 5 s of quiet, with no abort and no bad lines.
+- **Reference impedance and calibration:** not stated by the device; NOT DETERMINABLE. The readings are uncalibrated.
+  - The readings (about 58.8 ohm, -1.5 ohm) are what the analyzer reported for the attached load.
+  - Whether that load is a 50-ohm dummy is the owner's report, not verified here.
+- **RF state after the run:** UNKNOWN. The device was left plugged in, and Alex, at the bench, is the RF-off method. No independent observer was used (B04 waived by owner).
+- **Result: B03 PASS.** It is one sweep and is not a repeatability or calibration result. **B04: WAIVED BY OWNER.**
+- **Raw log:** `bench/private/b03-sweep-20261207.jsonl`, private.
