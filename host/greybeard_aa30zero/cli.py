@@ -1,7 +1,10 @@
 """Command line.
 
   sweep   One kiosk sweep, JSON on stdout. --simulate uses the mock; otherwise
-          --port and --approval are required and the run is ACTIVE RF.
+          --port and one of --approval (per-run token) or --standing (Ruling A
+          standing approval, config/local-standing-approval.json) are required
+          and the run is ACTIVE RF. --off-after-sweep (default off) sends `off`
+          once after a COMPLETE sweep.
   jsonl   Offline JSON-lines supervision protocol on stdin/stdout. Simulation
           only: there is no option that reaches a serial port.
 """
@@ -40,6 +43,12 @@ def _parser():
     s.add_argument("--load", choices=sorted(LOADS), default="50")
     s.add_argument("--port", help="explicit /dev/ttyACMn or /dev/serial/by-id path (real run)")
     s.add_argument("--approval", help="per-run approval token file (real run)")
+    s.add_argument("--standing", action="store_true",
+                   help="use the standing approval config/local-standing-approval.json "
+                        "(real run; takes the sweep lock)")
+    s.add_argument("--off-after-sweep", action="store_true",
+                   help="send `off` once after a COMPLETE sweep (BR-2026-12-07-04); "
+                        "an OK is not RF-off evidence")
     s.add_argument("--csv", action="store_true", help="include CSV text in the JSON")
     j = sub.add_parser("jsonl", help="offline JSON-lines protocol (simulation only)")
     j.add_argument("--profile", choices=sorted(PROFILES), default="sim-n-plus-1")
@@ -84,15 +93,20 @@ def main(argv=None, stdin=None, stdout=None):
     args = _parser().parse_args(argv)
     if args.cmd == "jsonl":
         return run_jsonl(args, stdin, stdout)
-    if args.simulate and (args.port or args.approval):
-        sys.stderr.write("--simulate takes no --port or --approval\n")
+    if args.simulate and (args.port or args.approval or args.standing):
+        sys.stderr.write("--simulate takes no --port, --approval or --standing\n")
+        return EXIT_USAGE
+    if args.approval and args.standing:
+        sys.stderr.write("give --approval or --standing, not both\n")
         return EXIT_USAGE
     if not args.simulate and not args.port:
-        sys.stderr.write("a real sweep needs --port and --approval; use --simulate otherwise\n")
+        sys.stderr.write("a real sweep needs --port and --approval or --standing; "
+                         "use --simulate otherwise\n")
         return EXIT_USAGE
     out = kiosk_sweep(center_hz=args.center_hz, span_hz=args.span_hz, points_arg=args.points,
                       reference_ohm=args.reference_ohm, simulate=args.simulate,
                       profile_id=args.profile, load=args.load, port=args.port,
-                      approval=args.approval, include_csv=args.csv)
+                      approval=args.approval, standing=args.standing,
+                      off_after_sweep=args.off_after_sweep, include_csv=args.csv)
     stdout.write(dumps(out) + "\n")
     return exit_code(out)
