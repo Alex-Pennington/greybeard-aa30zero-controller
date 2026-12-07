@@ -15,10 +15,16 @@ OK, `frx` once and no further writes, strict parse and count check under
 deadlines, close. It never sweeps on import or startup, and never loops,
 schedules or retries. A refusal or failure is final for that token.
 
-Standing approval (Alex's Ruling A, 2026-12-07, DECISIONS "Rulings A and B")
-is the alternative to the token. `config/local-standing-approval.json`
-(gitignored, created only by the coordinator) must name the ruling and the
-attestation exactly. It is not consumed.
+Standing approval is the alternative to the token. `config/local-standing-approval.json`
+(gitignored, created only by the coordinator) must match one of two forms
+exactly: Ruling A (2026-12-07, DECISIONS "Rulings A and B": bench, dummy load)
+or Ruling C (2026-12-07, DECISIONS "Ruling C": bench standards, which widens
+Ruling A). It is not consumed.
+
+`fixture` names what is on the port: one of FIXTURES, default "dummy-load".
+Ruling A and a per-run token accept only "dummy-load"; Ruling C accepts any of
+the six. It is an operator label and attestation only: software cannot verify
+what is connected, and the output says so (FIXTURE_NOTICE).
 
 Every real run, per-run token or standing, takes the same non-blocking lock
 on `config/local-sweep.lock` for the whole run, so two runs never overlap; a
@@ -76,7 +82,46 @@ STANDING_REQUIRED = {
     "relayed_by": "coordinator (ymir)",
     "attestation": "bench, dummy load, no antenna, no transmitter path",
 }
-_STANDING_KEYS = set(STANDING_REQUIRED) | {"note"}
+
+# Ruling C, recorded verbatim as the option Alex chose (DECISIONS "Ruling C"). It widens
+# Ruling A; a Ruling A file stays valid.
+STANDING_REQUIRED_C = {
+    "kind": "standing-approval",
+    "gate": "KIOSK_SWEEP_STANDING",
+    "ruling": "Ruling C",
+    "ruling_option": "Extend to bench standards (Recommended)",
+    "ruling_text": ("Standing approval also covers kiosk sweeps into an open, a short, a "
+                    "50 \u03a9 load, or a coax with no far-end connection or with a resistor "
+                    "on it. Still bench only, one sweep per click, never an antenna or "
+                    "transmitter path."),
+    "ruling_date": "2026-12-07",
+    "approver": "Alex",
+    "relayed_by": "coordinator (ymir)",
+    "widens": "Ruling A",
+    "attestation": "bench, standards or dummy load or bench coax, no antenna, "
+                   "no transmitter path",
+}
+STANDING_FORMS = {"Ruling A": STANDING_REQUIRED, "Ruling C": STANDING_REQUIRED_C}
+
+FIXTURES = ("dummy-load", "open", "short", "load", "coax-open", "coax-terminated")
+DEFAULT_FIXTURE = "dummy-load"
+FIXTURES_BY_RULING = {"Ruling A": ("dummy-load",), "Ruling C": FIXTURES}
+TOKEN_FIXTURES = ("dummy-load",)      # the token attests isolated_dummy_load
+FIXTURE_NOTICE = ("fixture is the operator's label and attestation only. Software cannot "
+                  "verify what is connected to the analyzer port.")
+
+
+def fixture_record(fixture, defaulted):
+    return {"name": fixture, "defaulted": bool(defaulted), "verified_by_software": False,
+            "notice": FIXTURE_NOTICE}
+
+
+def check_fixture(fixture, allowed, under):
+    if fixture not in FIXTURES:
+        raise Refused("BAD_RANGE", f"unknown fixture {fixture!r}; one of {list(FIXTURES)}")
+    if fixture not in allowed:
+        raise Refused("APPROVAL_REQUIRED", f"fixture {fixture!r} is not covered by {under}, "
+                      f"which accepts only {list(allowed)}")
 
 CMD_OFF = b"off\r\n"
 OFF_QUIET_S = 5.0        # tool limits, as bench_b04_off.py; not device facts
@@ -150,16 +195,20 @@ def load_standing(path):
     if not os.path.isfile(path):
         raise Refused("APPROVAL_REQUIRED", f"no standing approval at {path}")
     try:
-        with open(path, encoding="ascii") as f:
+        with open(path, encoding="utf-8") as f:
             doc = json.load(f)
     except (OSError, ValueError) as e:
         raise Refused("APPROVAL_REQUIRED", f"standing approval unreadable: {e}")
     if not isinstance(doc, dict):
         raise Refused("APPROVAL_REQUIRED", "standing approval is not a JSON object")
-    extra = set(doc) - _STANDING_KEYS
+    form = STANDING_FORMS.get(doc.get("ruling"))
+    if form is None:
+        raise Refused("APPROVAL_REQUIRED", "standing approval field 'ruling' does not match "
+                      f"any of {sorted(STANDING_FORMS)}")
+    extra = set(doc) - (set(form) | {"note"})
     if extra:
         raise Refused("APPROVAL_REQUIRED", f"standing approval has unknown fields {sorted(extra)}")
-    for k, v in STANDING_REQUIRED.items():
+    for k, v in form.items():
         if doc.get(k) != v:
             raise Refused("APPROVAL_REQUIRED", f"standing approval field {k!r} does not match")
     return doc
@@ -375,13 +424,17 @@ class SerialSweepAdapter:
     """One instance runs at most one sweep. A second call is refused.
 
     Approval is either `approval_path` (per-run token, consumed) or
-    `standing_path` (Ruling A standing file, not consumed), never both. Both
-    kinds take the sweep lock at `lock_path`."""
+    `standing_path` (Ruling A or Ruling C standing file, not consumed), never
+    both. Both kinds take the sweep lock at `lock_path`. `fixture` is the
+    operator's label for what is on the port; None means DEFAULT_FIXTURE."""
 
     def __init__(self, port, approval_path, *, profile=BENCH_FW150,
                  transport_factory=None, clock=None, pre_open_checks=default_pre_open_checks,
-                 standing_path=None, lock_path=SWEEP_LOCK_PATH, off_after_sweep=False):
+                 standing_path=None, lock_path=SWEEP_LOCK_PATH, off_after_sweep=False,
+                 fixture=None):
         self.port = port
+        self.fixture_defaulted = fixture is None
+        self.fixture = DEFAULT_FIXTURE if fixture is None else fixture
         self.approval_path = approval_path
         self.standing_path = standing_path
         self.lock_path = lock_path
@@ -410,6 +463,7 @@ class SerialSweepAdapter:
                               "approval, not both")
             return self._run_standing(request, sweep_id)
         tok = load_token(self.approval_path, request)     # refuse early, not consumed
+        check_fixture(self.fixture, TOKEN_FIXTURES, "a per-run token")   # before the lock
         lock = SweepLock(self.lock_path)                  # BUSY leaves the token unused
         lock.acquire()
         try:
@@ -421,7 +475,10 @@ class SerialSweepAdapter:
             self.approval_basis = {"kind": "per-run-token", "accepted": True,
                                    "gate": tok["gate"], "approver": tok["approver"],
                                    "date": tok["date"], "attestations": tok["attestations"],
-                                   "consumed_to": used, "lock": self.lock_path}
+                                   "consumed_to": used, "lock": self.lock_path,
+                                   "ruling": None,
+                                   "fixture": fixture_record(self.fixture,
+                                                             self.fixture_defaulted)}
             self.transport = self.transport_factory(self.port, self.profile.baud)
             return execute_sweep(self.transport, self.clock, self.profile, request,
                                  simulated=False, sweep_id=sweep_id,
@@ -431,6 +488,7 @@ class SerialSweepAdapter:
 
     def _run_standing(self, request, sweep_id):
         doc = load_standing(self.standing_path)
+        check_fixture(self.fixture, FIXTURES_BY_RULING[doc["ruling"]], doc["ruling"])
         lock = SweepLock(self.lock_path)
         lock.acquire()
         try:
@@ -445,7 +503,11 @@ class SerialSweepAdapter:
                                    "approver": doc["approver"],
                                    "relayed_by": doc["relayed_by"],
                                    "attestation": doc["attestation"],
-                                   "file": self.standing_path, "lock": self.lock_path}
+                                   "file": self.standing_path, "lock": self.lock_path,
+                                   "fixture": fixture_record(self.fixture,
+                                                             self.fixture_defaulted)}
+            if "widens" in doc:
+                self.approval_basis["widens"] = doc["widens"]
             self.transport = self.transport_factory(self.port, self.profile.baud)
             return execute_sweep(self.transport, self.clock, self.profile, request,
                                  simulated=False, sweep_id=sweep_id,
