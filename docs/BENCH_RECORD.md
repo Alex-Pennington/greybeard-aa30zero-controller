@@ -196,3 +196,34 @@ OK
 - **Tool:** `host/bench_b04_off.py`, modelled on `bench_b03_sweep.py`. It has the same four pre-open gates, the same 3 s silent window, strict replies and a single-use token. Offline tests: `tests/test_b04_off_tool.py` (fake serial only).
 - **Token:** `bench/private/approvals/B04-off.json`, created by the worker. It records Ruling B as relayed by the coordinator, and is consumed before the open.
 - **What an `OK` to `off` shows:** only that the analyzer accepted the command. It is not independent evidence that RF stopped, so `rf_off_verified` stays false (CAPABILITY_SURVEY §3.2).
+
+### B04-off run, 2026-12-07: PASS (`off` acknowledged; RF-off not verified)
+
+- **Session:** `python3 -I host/bench_b04_off.py /dev/ttyACM0 bench/private/approvals/B04-off.json bench/private/b04-off-20261207.jsonl`, from 09:56:27Z to 09:56:36Z, exit 0.
+  - The four gates passed: one device `['ttyACM0'] 2341:0043`, no holder, "No modems were found", and 0 re-enumeration lines.
+  - The token was consumed to `B04-off.json.used` before the open.
+  - The offline tests (`tests/test_b04_off_tool.py`, 11) passed before the run.
+
+| t (s) | dir | bytes |
+|---|---|---|
+| 3.010146 | tx | `ver\r\n` |
+| 3.030321 | rx | `AA-30 ZERO 150\r\n` |
+| 3.030587 | tx | `fq14500000\r\n` |
+| 3.050770 | rx | `OK\r\n` |
+| 3.051031 | tx | `sw1000000\r\n` |
+| 3.071201 | rx | `OK\r\n` |
+| 3.071445 | tx | `frx2\r\n` |
+| 3.152203 | rx | `14` |
+| 3.233063 | rx | `.000000,58.377077,-1.067857\r\n14.500000,58.507407,-1.090585\r\n` |
+| 3.313726 | rx | `15.000000,58.578364,-1.245552\r\nOK\r\n` |
+| 3.313857 | tx | `off\r\n`, once (the last write) |
+| 3.333964 | rx | `OK\r\n` |
+| about 8.33 | close, after 5 s of quiet | |
+
+- **Verbatim reply to `off`:** `OK\r\n` (hex `4f4b0d0a`), about 20 ms after the send. No other bytes arrived after `off`.
+- **Sweep.** Three records followed by `OK`, the N+1 profile, which agrees with B03. The readings are uncalibrated, and the reference impedance is NOT DETERMINABLE.
+- **What this shows.** Firmware 150 accepts `off` after a completed sweep and replies `OK`. This answers CAPABILITY_SURVEY ND-01 for `off` only, from one observation.
+- **What it does not show.** Whether RF stopped at the port is NOT DETERMINABLE, because no independent observer was present (ND-02). `rf_off_verified` is false. RF state after the session is UNKNOWN, and Alex, at the bench, is the RF-off method.
+- **After the session:** no re-enumeration of `usb 1-10`, `mmcli -L` reported no modems, and `fuser` showed no holder.
+- **Result: B04-off PASS** for the objective "is `off` acknowledged". B04's independent RF-off evidence is still not taken.
+- **Raw log:** `bench/private/b04-off-20261207.jsonl`, private.
