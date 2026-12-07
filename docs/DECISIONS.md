@@ -27,8 +27,8 @@ Record decision, evidence, approval and linked tests; all unknown physical value
   - The 115200 figure in [2] appears only in a Processing host sample; the repo's Processing sketch [1] opens the port at 38400.
   - The local schematic (`rigexpert_aa-30-zero_schematic.pdf`, msc-handoff manuals) shows UART1 and UART2 nets and a selector, and gives no rate.
   - Still unverified: the actual jumper position, the 8N1 framing and the reset behaviour on this unit. The Uno USB identity is in BENCH_RECORD BR-2026-12-07-01.
-- **D03.** Firmware version: not established, because B02 was NOT RUN.
-- **Bench tool dependency.** pyserial (3.5, distro) is for the bench tool, and the M1 core stays stdlib-only. No bench tool was written, because B02 was held.
+- **D03.** Firmware version: not established, because B02 was NOT RUN. *Superseded the same day:* B02 ran once, and the analyzer gave no reply to `ver` (BENCH_RECORD BR-2026-12-07-01). The firmware version, command case and echo are still not established.
+- **Bench tool dependency.** pyserial (3.5, distro) is for the bench tool, and the M1 core stays stdlib-only. No bench tool was written, because B02 was held. *Superseded the same day:* `host/bench_b02_ver.py` was written and run once, after the coordinator revised the gate.
 - **Licence of sources.** [1] declares no licence, so it is cited by URL and not filed here. [2] is a manufacturer web page, so it is cited, not copied.
 
 [1] RigExpert Ukraine Ltd., "AA-30.ZERO", GitHub repository RigExpertDev/AA-30.ZERO, no licence declared, commit e3ae122. https://github.com/RigExpertDev/AA-30.ZERO
