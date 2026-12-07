@@ -79,7 +79,7 @@ says which of them firmware 150 implements. Treat every row as a candidate.
 | Command | What the source says | Evidence | Rating | On firmware 150 |
 |---|---|---|---|---|
 | `ON` | "turn on the RF board of the analyzer", reply `OK` | [1]; sent before sweeps by handheld tools [32], [33], [34] and by a ZERO project on firmware 2.0 [21] | Documented (family); community-proven on firmware 2.0 | NOT DETERMINABLE. B03 returned data without `ON` (`docs/BENCH_RECORD.md`, BR-2026-12-07-03). |
-| `OFF` | "turn off the RF board of the analyzer", reply `OK` | [1]; AntScope2 sends `off` when a measurement is stopped [18, `analyzer/baseanalyzer.cpp:100`]; an ESP8266 logger sends it to a ZERO at start-up [22, `aa.lua:23`] | Documented (family); community use on a ZERO | NOT DETERMINABLE whether it is accepted, and whether it removes RF from the port. |
+| `OFF` | "turn off the RF board of the analyzer", reply `OK` | [1]; AntScope2 sends `off` when a measurement is stopped [18, `analyzer/baseanalyzer.cpp:100`]; an ESP8266 logger sends it to a ZERO at start-up [22, `aa.lua:23`] | Documented (family); community use on a ZERO | NOT DETERMINABLE whether it is accepted, and whether it removes RF from the port. *Update 2026-12-07:* accepted with `OK` on firmware 150 after a completed `frx2`, from one observation (`docs/BENCH_RECORD.md`, BR-2026-12-07-04). Whether it removes RF from the port is still not independently verified. |
 | any byte during a running command | "When a command is running, sending any character will abort it." | [1]; a Swift client describes `off` as the way it aborts a sweep [20] | Documented (family) | NOT DETERMINABLE. |
 | `frx0` with `sw0` | one measurement at the centre frequency | [2]: version 2.0 "added the ability to measure at a single frequency"; the vendor Arduino library uses it and needs firmware "no lower than version 2.0" [10], [25] | Documented for firmware 2.0 | NOT DETERMINABLE. The vendor's 2017 Processing sketch already sends `SW0` at start-up [3], [17], which predates 2.0. |
 | `GET` | "output 12 ADC values at single frequency"; "Internal format, use FRXn instead." | [1] | Documented (family) | NOT DETERMINABLE. No ZERO project uses it. |
@@ -162,6 +162,12 @@ the Uno bridge cannot recover:
 
 The tool should also refuse `ON`, `OFF`, `GET`, `GT`, `EFRX`, `FDB`, `FLASHR`, `FLASHH`,
 `FLASHFRX` and `ping` until a bench record covers each one.
+
+*Update 2026-12-07:* a bench record now covers `OFF`. B04-off sent `off` once after a completed
+`frx2`, and firmware 150 replied `OK` (`docs/BENCH_RECORD.md`, BR-2026-12-07-04). The kiosk may
+therefore send `off` once after a COMPLETE sweep, behind `--off-after-sweep`, which is off by
+default. That `OK` shows only that the command was accepted, not that RF stopped. The other
+strings in the list above stay refused.
 
 ## 4. Board features
 
@@ -571,7 +577,7 @@ Each entry says what would answer it. None of these is a request to run anything
 
 | ID | Question | What would answer it |
 |---|---|---|
-| ND-01 | Does firmware 150 accept `OFF` and `ON`, and what does it reply? | An approved single-command bench exchange for each. |
+| ND-01 | Does firmware 150 accept `OFF` and `ON`, and what does it reply? | An approved single-command bench exchange for each. *Update 2026-12-07:* answered for `OFF` only. `off` after a completed `frx2` got `OK` on 150 (`docs/BENCH_RECORD.md`, BR-2026-12-07-04), from one observation. RF-off is still not independently verified (ND-02). `ON` is still open. |
 | ND-02 | Is RF present at the port after a sweep completes, after `OFF`, after the port closes, and at power-up? | An approved bench test with an independent RF observer on a dummy load (the waived B04). |
 | ND-03 | Does a byte sent during a sweep abort it on firmware 150? | An approved bench test on a dummy load, with the same RF observer. |
 | ND-04 | Does firmware 150 accept `sw0` and `frx0`, and what is the smallest span it accepts? | An approved bench exchange on a dummy load, or vendor release notes for 1.5 to 2.0. |
