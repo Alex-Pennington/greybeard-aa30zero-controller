@@ -83,3 +83,19 @@ Record decision, evidence, approval and linked tests; all unknown physical value
   - It never sweeps at startup, and never loops, schedules or retries.
 - **D10 (host interface).** The kiosk interface is `python3 -m greybeard_aa30zero sweep`, as described in host/README.md. Integration into greybeard-ale-public is described there and is not built.
 - **Open.** Running the adapter against the device is a new RF stimulus, and the B03 override covers no other sweep (see "B03 override" above). A real run needs Alex's approval for that run. The token's attestations record the bench conditions from RF_PLAN.md §3. They are not independent evidence of isolation or RF-off (D05 still stands).
+
+## Rulings A and B — 2026-12-07
+
+Alex ruled both in his question dialog on 2026-12-07, relayed by the coordinator (ymir) in the worker brief. Each is recorded as the option he chose. The option text is the coordinator's wording, not his sentence; his act was choosing it.
+
+- **Ruling A, option chosen: "Standing: manual, dummy load".** The option read: "Any sweep a person triggers from the kiosk is approved while the analyzer sits on the bench into a dummy load. One sweep per click: no schedule, no loop, no retry. Antenna use stays out."
+- **Ruling B, option chosen: "Test once, dummy load".** The option read: "One session: a small frx into the dummy load, then `off`, with every byte logged. If it acks, the kiosk gains a software stop after each sweep. You stay the backstop by unplugging."
+
+**How Ruling A is implemented (coordinator's brief):**
+- A standing-approval file, `config/local-standing-approval.json`, is an alternative to the per-run token. It is gitignored by `config/local*`, and only the coordinator creates it. `config/standing-approval.example.json` shows its shape.
+- The file names the ruling and the attestation "bench, dummy load, no antenna, no transmitter path". It is not consumed.
+- A standing run still makes one sweep per invocation. It takes a lock (`config/local-sweep.lock`, `fcntl.flock`, non-blocking), so two runs cannot overlap. A held lock refuses the run with `BUSY`. Nothing waits, retries, loops or schedules.
+- Every kiosk result's JSON carries `approval_basis`. The per-run token path is unchanged.
+- **Inference, not part of the ruling:** the file is a record of the ruling, not evidence of the bench state. Whether the analyzer is on a dummy load at the moment of a click is NOT DETERMINABLE from software (AGENTS.md:6). Alex's own option text sets that condition.
+
+**Ruling B** is carried out as gate B04-off, BENCH_RECORD BR-2026-12-07-04, with the tool `host/bench_b04_off.py`. It overrides AGENTS.md:5 ("No guessed stop command") and the "refuse `OFF`" recommendation in CAPABILITY_SURVEY §3.5, for this one session only. `off` is the family-documented command (CAPABILITY_SURVEY §3.1, row `OFF`), not a guess. `ON` stays unsent.
