@@ -213,9 +213,10 @@ Neither file is evidence of the bench state. Each records a ruling and its condi
   - "No guessed stop command" (AGENTS.md:5): `off` is family-documented, not guessed, and was
     sent under Ruling B (DECISIONS "Rulings A and B").
   - "No ... active test without separate owner approval and independent safety review"
-    (AGENTS.md:6): the coordinator recorded this as overridden for the B03 sweep only (DECISIONS
-    "B03 override"). No DECISIONS entry says whether Ruling A also overrides its
-    independent-safety-review clause for standing kiosk sweeps. **Open.**
+    (AGENTS.md:6): overridden for the B03 sweep (DECISIONS "B03 override"). For standing kiosk
+    sweeps on the bench into the dummy load, the coordinator reads Ruling A as standing in for it.
+    The evidence basis is the standing file's attestation, which no software verifies (DECISIONS
+    "Scope of Ruling A"). That is **a reading, not Alex's words**.
 - **Resonance and bandwidth analysis** (SPECIFICATION Math) is not implemented (VERIFICATION).
 
 ## Licence

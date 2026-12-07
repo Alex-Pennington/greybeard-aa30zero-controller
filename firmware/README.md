@@ -27,9 +27,10 @@ Owner reports an Arduino Uno with serial passthrough already installed. No repla
 
 - The analyzer reports `AA-30 ZERO 150` (BR-2026-12-07-02). Inference: this is firmware 1.5, the
   first public release (CAPABILITY_SURVEY §2, ND-08).
-- **Alex's ruling: the analyzer firmware stays on 1.5.** He gave it on 2026-12-07, and the
-  coordinator relayed it in the docs worker's brief. Its wording and occasion are not yet recorded
-  in DECISIONS.md.
+- **Alex's ruling: the analyzer firmware stays on 1.5.** In his question dialog on 2026-12-07 he
+  chose the option "Stay on 1.5 (Recommended)". That is the option label, not his sentence. The
+  option text and its revisit trigger (VHF use) are in [DECISIONS](../docs/DECISIONS.md),
+  "Analyzer firmware ruling".
 - This agrees with AGENTS.md:4 ("Never flash ... analyzer"). It also agrees with the vendor's
   instruction for updates: "We strongly recommend updating the analyzer firmware using a
   USB-to-UART adapter. Don't use Arduino." [2] (CAPABILITY_SURVEY §4.4). An update would also

@@ -104,3 +104,18 @@ Alex ruled both in his question dialog on 2026-12-07, relayed by the coordinator
 - The adapter gains `--off-after-sweep`, which sends `off` once, only after a COMPLETE sweep.
 - It is off by default. That `off` is acknowledged rests on this one observation, and the analyzer's reply proves only that the command was accepted.
 - D05 is unchanged: whether RF stops after `off` is NOT DETERMINABLE without an independent observer, and Alex, unplugging the USB, stays the backstop.
+
+## Analyzer firmware ruling — 2026-12-07
+
+- **Alex ruled in his question dialog on 2026-12-07, relayed by the coordinator (ymir). This is the option he chose, not his sentence: "Stay on 1.5 (Recommended)".** The option read: "The kiosk does channel checks with narrow sweeps. No adapter or risk to the analyzer. Revisit if you want VHF use." The option text is the coordinator's wording. His act was choosing it.
+- **Effect.** The analyzer stays on its installed firmware, `AA-30 ZERO 150` (BENCH_RECORD BR-2026-12-07-02). Inference: that is firmware 1.5 (CAPABILITY_SURVEY §2, ND-08). No update is planned, through the Uno or through a USB-to-UART adapter.
+- **Conditional element.** The option text names a revisit trigger: VHF use. Inference: use above 30 MHz would probably need firmware 2.0 (CAPABILITY_SURVEY §4.4, U21). This entry records the trigger, not whether it has fired.
+- It agrees with AGENTS.md:4 ("Never flash ... analyzer") and SPECIFICATION AA-02.
+
+## Scope of Ruling A — 2026-12-07, coordinator's reading
+
+**This entry is the coordinator's (ymir) reading of Ruling A. It is not Alex's words.** His act was choosing the option "Standing: manual, dummy load", whose text read: "Any sweep a person triggers from the kiosk is approved while the analyzer sits on the bench into a dummy load. One sweep per click: no schedule, no loop, no retry. Antenna use stays out." (see "Rulings A and B" above).
+
+- **Reading.** Ruling A approves standing kiosk sweeps on the bench into the dummy load. For that scope only, it stands in for the independent safety evidence that AGENTS.md:6 ("No physical connection or active test without separate owner approval and independent safety review") and SPECIFICATION AA-07 ("independently observed safe isolated route, transmitter inhibit and no external RF before ... sweep permission") require. This is the same way the "B03 override" above stood in for them for the single B03 sweep.
+- **Evidence basis.** The attestation in the standing file, "bench, dummy load, no antenna, no transmitter path", is the evidence basis. Nothing in software verifies it. The kiosk's real `sweep` path reads no route, inhibit or RF observation (host/README.md; `host/greybeard_aa30zero/serial_adapter.py`).
+- **Limits, from the option text.** Antenna use stays out. There is one sweep per click, with no schedule, loop or retry. The reading does not address per-run token sweeps. AGENTS.md and SPECIFICATION.md are unchanged.

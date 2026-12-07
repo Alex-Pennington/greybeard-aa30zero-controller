@@ -43,13 +43,16 @@ Z=R+jX; |Z|=hypot(R,X); phase=atan2(X,R); Gamma=(Z-Z0)/(Z+Z0); SWR=(1+|Gamma|)/(
 
 > *Superseded 2026-12-07, AA-02 ("no flash"): overridden for the Uno, for RigExpert's stock
 > repeater only, by Alex's ruling (DECISIONS "D01 update", "D01/D02/D03 update"). It still holds
-> for the analyzer: firmware stays on 1.5 by Alex's ruling (firmware/README.md).*
+> for the analyzer: firmware stays on 1.5 by Alex's ruling (DECISIONS "Analyzer firmware ruling").*
 
 > *Superseded 2026-12-07, AA-07 and AA-14: overridden for the single B03 sweep (DECISIONS "B03
 > override"). The kiosk's real `sweep` path does not read independent route, inhibit or RF
 > observations at all. It runs on Alex's Ruling A or a per-run token, whose attestations record
 > the owner's word and not an observation (DECISIONS "Host tool and serial adapter", "Rulings A
-> and B"). No DECISIONS entry states that AA-07 is overridden for those runs. Open.*
+> and B"). For standing kiosk sweeps on the bench into the dummy load, the
+> coordinator reads Ruling A as standing in for AA-07's independent evidence, with the standing
+> file's attestation as the unverified evidence basis (DECISIONS "Scope of Ruling A"). That is a
+> reading, not Alex's words. The reading does not address per-run token sweeps.*
 
 > *Superseded 2026-12-07, AA-11: firmware 150 has a tested profile, `aa30zero-fw150-bench`: N+1
 > records followed by `OK` (BR-2026-12-07-03 to -05). The profile remains
