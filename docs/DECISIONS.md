@@ -104,3 +104,14 @@ Alex ruled both in his question dialog on 2026-12-07, relayed by the coordinator
 - The adapter gains `--off-after-sweep`, which sends `off` once, only after a COMPLETE sweep.
 - It is off by default. That `off` is acknowledged rests on this one observation, and the analyzer's reply proves only that the command was accepted.
 - D05 is unchanged: whether RF stops after `off` is NOT DETERMINABLE without an independent observer, and Alex, unplugging the USB, stays the backstop.
+
+## READY requires the safe fixture — 2026-12-07
+
+- **Defect.** The supervisor entered READY as soon as `ver` was identified, whatever the safety observation said. `jsonl --scenario unsafe` therefore reported READY, and only `measure` refused.
+- **Spec text.** SPECIFICATION.md, Model: "READY (profile and safe fixture valid; no sweep yet)". AA-08: "Any stale/invalid interlock ... latches fault". AA-19: "No auto rearm ... explicit safe acknowledgement only". The spec does not say what state holds an identified session whose fixture is unsafe, or what happens when the fixture becomes unsafe in READY.
+- **Reading taken, the stricter one:**
+  - Identification promotes to READY only if the independent safety observation is valid at that moment. Otherwise the supervisor stays in CONFIGURE, and `measure` refuses with the safety reason (`INTERLOCK_OPEN`, `ROUTE_UNKNOWN` or `RF_UNKNOWN`). The jsonl `configure` reply is `ok:false` with that reason.
+  - Nothing promotes CONFIGURE to READY on its own, even when the observation turns safe. Only an explicit `configure`, which re-identifies, can reach READY.
+  - A safety loss while READY latches FAULT with the safety reason (AA-08). The check runs first on every operation, `status` included, and on every poll (event order: fault/inhibit first). Only `acknowledge` leaves FAULT, to DISARMED.
+  - An unsafe observation in DISARMED or CONFIGURE is not a fault. Neither state permits a sweep, and the boot default is UNKNOWN.
+- **Tests.** `tests/test_ready_requires_safety.py`.
