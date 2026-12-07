@@ -122,6 +122,8 @@ Alex ruled both in his question dialog on 2026-12-07, relayed by the coordinator
 - **Limits, from the option text.** Antenna use stays out. There is one sweep per click, with no schedule, loop or retry. The reading does not address per-run token sweeps. AGENTS.md and SPECIFICATION.md are unchanged.
 
 > **Superseded in part 2026-12-07 by Ruling C** (see "Ruling C" below). Ruling C widens the standing approval from the dummy load to the bench standards and bench coax its option names. This reading of Ruling A is kept as written. It is not restated for Ruling C here; see the open item under "Ruling C".
+>
+> **Updated 2026-12-07:** the coordinator's reading for Ruling C is now recorded in "Scope of Ruling C" below. It applies this reading in the same way.
 
 ## READY requires the safe fixture — 2026-12-07
 
@@ -168,3 +170,12 @@ Alex ruled in his question dialog on 2026-12-07, relayed by the coordinator (ymi
 - **The fixture is a label and attestation only.** Software cannot verify what is on the port (AGENTS.md:6). The output says so.
 - **Tests.** `tests/test_standing_ruling_c.py`.
 - **Open, for the coordinator.** Whether the "Scope of Ruling A" reading (the standing approval stands in for the evidence AGENTS.md:6 and SPECIFICATION AA-07 require) extends to Ruling C's fixtures is not recorded. This entry does not make that reading.
+  > **Answered 2026-12-07 by the coordinator** (see "Scope of Ruling C" below). The text above is kept.
+
+## Scope of Ruling C — 2026-12-07, coordinator's reading
+
+**This entry is the coordinator's (ymir) reading of Ruling C. It is not Alex's words.** His act was choosing the option "Extend to bench standards (Recommended)", whose text read: "Standing approval also covers kiosk sweeps into an open, a short, a 50 Ω load, or a coax with no far-end connection or with a resistor on it. Still bench only, one sweep per click, never an antenna or transmitter path." (see "Ruling C" above).
+
+- **Reading.** Ruling C's option text extends the same standing approval to the bench standards and the bench coax, under the same limits. So the "Scope of Ruling A" reading applies to Ruling C in the same way. For that scope only (bench; an open, a short, a 50 Ω load, the dummy load, or bench coax open or terminated in a resistor), the standing approval stands in for the independent safety evidence that AGENTS.md:6 and SPECIFICATION AA-07 require.
+- **Evidence basis.** The attestation in the standing file, "bench, standards or dummy load or bench coax, no antenna, no transmitter path", together with the operator's `--fixture` label. Nothing in software verifies either.
+- **Limits, from the option text.** Bench only, one sweep per click, never an antenna or transmitter path. The reading does not address per-run token sweeps, which still accept only the dummy load. AGENTS.md and SPECIFICATION.md are unchanged.

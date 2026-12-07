@@ -95,6 +95,17 @@ Command, from the repo root: `python3 -m unittest discover -s tests -v`. Python 
 - **Existing tests changed.** A01, A02 and A04 now pass a lock path under `<repo>/.tmp` on their token runs, because token runs now take the lock.
 - **Not covered.** The bench scripts write through pyserial directly and are not routed through the allow-list; only their fixed bytes are checked. `PySerialTransport.write` is checked with a stand-in port object, never against a port. The allow-list, READY rule and lock on token runs have not run against the device.
 
+## Ruling C standing form and `--fixture` — 2026-12-07, branch feat/standing-bench-standards
+
+Command, from the repo root: `python3 -m unittest discover -s tests -v`. Python 3.12.3. Verbatim summary: `Ran 287 tests in 1.991s` / `OK`, exit 0. All tests are offline: MockTransport, FakeClock and injected pre-open checks; the standing file, token and lock live under `<repo>/.tmp`.
+
+| ID | Test file (tests/) | Tests | Result |
+|---|---|---|---|
+| A09 | test_standing_ruling_c.py: the Ruling C standing form (option label and text verbatim, `widens`, attestation) is accepted beside the unchanged Ruling A form, with `\u03a9` or a literal Ω; malformed, mixed or extra-field files refused before open. `--fixture`: each of the six runs under Ruling C; under Ruling A every fixture but `dummy-load` is refused with `APPROVAL_REQUIRED` before the lock and the open; a per-run token accepts only `dummy-load` and is not consumed by a refusal; an unknown fixture gives `BAD_RANGE`; no `--fixture` defaults to `dummy-load`; the fixture and ruling are recorded in `approval_basis` and `metadata` with `verified_by_software: false`; `--simulate` with `--fixture` is a usage error (DECISIONS "Ruling C") | 16 | PASS |
+
+- **Existing tests unchanged.** A04 and A08 pass as before; a Ruling A file and calls without `--fixture` behave as they did.
+- **Not covered.** No sweep under Ruling C, and no sweep into any fixture but the dummy load, has run against the device. The fixture label cannot be checked by software.
+
 ## Physical gates B01–B07 — status 2026-12-07
 
 > *Superseded 2026-12-07: "Physical gates (not authorized by this plan)" above still holds for

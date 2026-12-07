@@ -54,6 +54,12 @@ Z=R+jX; |Z|=hypot(R,X); phase=atan2(X,R); Gamma=(Z-Z0)/(Z+Z0); SWR=(1+|Gamma|)/(
 > file's attestation as the unverified evidence basis (DECISIONS "Scope of Ruling A"). That is a
 > reading, not Alex's words. The reading does not address per-run token sweeps.*
 
+> *Updated 2026-12-07, AA-07: Ruling C widens the standing approval to the bench standards and bench
+> coax (DECISIONS "Ruling C"). The coordinator reads Ruling C the same way as Ruling A: for that
+> scope it stands in for AA-07's independent evidence, with the standing file's attestation and
+> the operator's `--fixture` label as the unverified evidence basis (DECISIONS "Scope of Ruling
+> C"). That is a reading, not Alex's words. The note above is kept as written.*
+
 > *Superseded 2026-12-07, AA-11: firmware 150 has a tested profile, `aa30zero-fw150-bench`: N+1
 > records followed by `OK` (BR-2026-12-07-03 to -05). The profile remains
 > `hardware_verified: false`.*

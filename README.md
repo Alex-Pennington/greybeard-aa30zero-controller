@@ -32,7 +32,7 @@ a bench with a dummy load; there is no antenna and no transmitter path.
 | B04-off, `off` once after a sweep | PASS: `off` gets `OK`; RF-off not verified | BR-2026-12-07-04 |
 | Kiosk `sweep`, first real run (standing approval, 60 kHz–30 MHz, `frx50`) | PASS: 51 records, then `OK`; `off` gets `OK` | BR-2026-12-07-05 |
 
-Offline tests: 271 pass ([VERIFICATION](docs/VERIFICATION.md), [tests](tests/README.md)).
+Offline tests: 287 pass ([VERIFICATION](docs/VERIFICATION.md), [tests](tests/README.md)).
 Gates B05 to B07 (calibration, shared antenna, integration) are NOT RUN
 ([VERIFICATION](docs/VERIFICATION.md), physical gate status).
 
@@ -49,14 +49,17 @@ Gates B05 to B07 (calibration, shared antenna, integration) are NOT RUN
 - **`off` is a courtesy, not a stop.** `--off-after-sweep` sends `off` once after a COMPLETE sweep.
   Firmware 150 has answered `OK` twice (BR-2026-12-07-04, -05). That shows the command was
   accepted, not that RF stopped, so `rf_off_verified` is always false.
-- **Bench and dummy load only.** Alex's Ruling A approves kiosk sweeps "while the analyzer sits on
-  the bench into a dummy load" and keeps antenna use out (DECISIONS "Rulings A and B"). No
-  antenna, tuner, radio or transmitter path may be on the SMA. The vendor warns against connecting
+- **Bench, dummy load or bench standards only.** Alex's Ruling A approves kiosk sweeps "while the
+  analyzer sits on the bench into a dummy load" and keeps antenna use out (DECISIONS "Rulings A
+  and B"). Ruling C widens it to "an open, a short, a 50 Ω load, or a coax with no far-end
+  connection or with a resistor on it", still "never an antenna or transmitter path" (DECISIONS
+  "Ruling C"). The operator names the fixture with `--fixture`; under a Ruling A file only
+  `dummy-load` runs. No antenna, tuner, radio or transmitter path may be on the SMA. The vendor warns against connecting
   the analyzer to an antenna with active transmitters nearby (CAPABILITY_SURVEY §7.1, [3]).
-  Software cannot check this condition (AGENTS.md:6).
+  Software cannot check this condition or the fixture label (AGENTS.md:6).
 - **One sweep per request.** A run sends `frx` once and never writes after it. It never sweeps at
   startup, and never loops, schedules or retries (`host/greybeard_aa30zero/transaction.py:155-163`,
-  `serial_adapter.py:1-35`). Every real run, per-run token or standing, takes the same exclusive
+  `serial_adapter.py:1-41`). Every real run, per-run token or standing, takes the same exclusive
   lock, so two runs cannot overlap; a held lock gives `BUSY` and leaves a token unused (DECISIONS
   "Sweep lock on every real run").
 - **No `BOOTLOADER`, no `FLASH*` commands.** `BOOTLOADER` switches the analyzer into a 115200-baud
@@ -64,11 +67,11 @@ Gates B05 to B07 (calibration, shared antenna, integration) are NOT RUN
   or reset the analyzer (CAPABILITY_SURVEY §3.5, §7.3). The tool cannot send any of them. It has
   no free-text command path, and the only bytes it ever writes are `ver`, then `fq<int>`,
   `sw<int>` and `frx<int>` built from validated integers, and optionally `off`
-  (`transaction.py:198-207`, `request.py:51-54`, `serial_adapter.py:81`). As a second layer, every
+  (`transaction.py:198-207`, `request.py:51-54`, `serial_adapter.py:126`). As a second layer, every
   write to any transport, mock or real, first passes an allow-list. It accepts only `ver\r\n`,
   `off\r\n`, `fq<digits>\r\n`, `sw<digits>\r\n` and `frx<digits>\r\n` (lower-case ASCII, 1 to 9
   digits, at most 16 bytes, one command per write). Anything else raises before a byte goes out
-  (`allowlist.py:18-35`, `transport.py:92`, `serial_adapter.py:326`).
+  (`allowlist.py:18-35`, `transport.py:92`, `serial_adapter.py:375`).
 - **Never update the analyzer firmware through the Uno.** The vendor says "Don't use Arduino"
   (CAPABILITY_SURVEY §4.4, [4]). The analyzer stays on its installed firmware
   ([firmware/README](firmware/README.md)).
@@ -152,15 +155,16 @@ A real sweep runs only with one of two approvals. A simulated sweep needs neithe
 
 | | Per-run token (`--approval FILE`) | Standing approval (`--standing`) |
 |---|---|---|
-| Ruling | Alex's approval of that one run (DECISIONS "Host tool and serial adapter") | Alex's Ruling A, "Standing: manual, dummy load" (DECISIONS "Rulings A and B") |
-| File | any path; a JSON object with gate `KIOSK_SWEEP`, approver, date, the exact stimulus and three bench attestations ([host/README](host/README.md)) | `config/local-standing-approval.json`, gitignored; contents fixed, shown in `config/standing-approval.example.json` |
+| Ruling | Alex's approval of that one run (DECISIONS "Host tool and serial adapter") | Alex's Ruling A, "Standing: manual, dummy load" (DECISIONS "Rulings A and B"), or Ruling C, "Extend to bench standards (Recommended)", which widens it (DECISIONS "Ruling C") |
+| File | any path; a JSON object with gate `KIOSK_SWEEP`, approver, date, the exact stimulus and three bench attestations ([host/README](host/README.md)) | `config/local-standing-approval.json`, gitignored; contents fixed, in one of two forms: `config/standing-approval.example.json` (Ruling A) or `config/standing-approval-c.example.json` (Ruling C) |
+| Fixture (`--fixture`) | `dummy-load` only | Ruling A: `dummy-load` only. Ruling C: `dummy-load`, `open`, `short`, `load`, `coax-open` or `coax-terminated`. Default `dummy-load`; a label, not verified |
 | Who creates it | not named in the repo. Inference: the session that carries Alex's approval for the run, as the B03 and B04-off tokens were (BR-2026-12-07-03, -04) | only the coordinator (DECISIONS "Rulings A and B") |
 | Use | consumed: renamed to `FILE.used` after the pre-open checks and before the open | not consumed; each run takes the sweep lock |
 | Scope | the exact stimulus in the token | any stimulus within the request limits, one sweep per invocation |
 
 Neither file is evidence of the bench state. Each records a ruling and its conditions
-(DECISIONS "Rulings A and B", inference paragraph). Every output records which one was used, in
-`approval_basis`.
+(DECISIONS "Rulings A and B", inference paragraph). Every output records which one was used, the
+ruling and the fixture label, in `approval_basis`.
 
 ## Repository layout
 
@@ -221,8 +225,9 @@ Neither file is evidence of the bench state. Each records a ruling and its condi
   are unchanged. These rulings override them, each for its stated scope only:
   - "M1 only", "No actual USB/serial ports ... or RF" (AGENTS.md:3-4) and "No real serial
     adapter" (HANDOFF.md:3): overridden for the kiosk host tool (DECISIONS "Host tool and serial
-    adapter"), for the B03 sweep (DECISIONS "B03 override") and for bench dummy-load kiosk sweeps
-    (DECISIONS "Rulings A and B", Ruling A).
+    adapter"), for the B03 sweep (DECISIONS "B03 override"), for bench dummy-load kiosk sweeps
+    (DECISIONS "Rulings A and B", Ruling A) and for bench-standard and bench-coax kiosk sweeps
+    (DECISIONS "Ruling C").
   - "Never flash the installed Uno bridge" (AGENTS.md:4) and "Preserve existing Uno passthrough"
     (HANDOFF.md:3): overridden for RigExpert's stock repeater only (DECISIONS "D01 update",
     "D01/D02/D03 update"). The Uno never held a passthrough: it held an HX711 program
@@ -231,9 +236,10 @@ Neither file is evidence of the bench state. Each records a ruling and its condi
     sent under Ruling B (DECISIONS "Rulings A and B").
   - "No ... active test without separate owner approval and independent safety review"
     (AGENTS.md:6): overridden for the B03 sweep (DECISIONS "B03 override"). For standing kiosk
-    sweeps on the bench into the dummy load, the coordinator reads Ruling A as standing in for it.
-    The evidence basis is the standing file's attestation, which no software verifies (DECISIONS
-    "Scope of Ruling A"). That is **a reading, not Alex's words**.
+    sweeps on the bench into the dummy load, the coordinator reads Ruling A as standing in for it,
+    and reads Ruling C the same way for the bench standards and bench coax. The evidence basis is
+    the standing file's attestation, which no software verifies (DECISIONS "Scope of Ruling A",
+    "Scope of Ruling C"). That is **a reading, not Alex's words**.
 - **Analyses have run on synthetic data and the B03 replay only.** No real calibration, cable or
   antenna sweep has been analysed ([ANALYSIS](docs/ANALYSIS.md) §8, VERIFICATION AN01–AN07).
 
