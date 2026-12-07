@@ -7,11 +7,14 @@
           once after a COMPLETE sweep.
   jsonl   Offline JSON-lines supervision protocol on stdin/stdout. Simulation
           only: there is no option that reaches a serial port.
+  analyze Offline analysis of saved sweep files (docs/ANALYSIS.md). No port,
+          no sweep, no file written.
 """
 
 import argparse
 import sys
 
+from . import analysis_cli
 from .analyzer import LOADS, SyntheticAnalyzer, b03_replay_analyzer
 from .clock import FakeClock
 from .export import dumps
@@ -55,6 +58,7 @@ def _parser():
     j.add_argument("--load", choices=sorted(LOADS), default="50")
     j.add_argument("--scenario", choices=["safe-bench", "unsafe"], default="safe-bench")
     j.add_argument("--boot-id", default="sim-boot-1")
+    analysis_cli.add_parser(sub)
     return p
 
 
@@ -93,6 +97,8 @@ def main(argv=None, stdin=None, stdout=None):
     args = _parser().parse_args(argv)
     if args.cmd == "jsonl":
         return run_jsonl(args, stdin, stdout)
+    if args.cmd == "analyze":
+        return analysis_cli.run(args, stdout)
     if args.simulate and (args.port or args.approval or args.standing):
         sys.stderr.write("--simulate takes no --port, --approval or --standing\n")
         return EXIT_USAGE

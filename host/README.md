@@ -5,7 +5,7 @@ only, with one exception: `serial_adapter.py` imports pyserial, and only inside
 `PySerialTransport.open()` (DECISIONS "Host tool and serial adapter"). The tests check that rule
 (T20, `tests/test_serial_adapter.py`).
 
-- **Status.** 166 offline tests pass ([VERIFICATION](../docs/VERIFICATION.md)). The real serial
+- **Status.** 271 offline tests pass ([VERIFICATION](../docs/VERIFICATION.md)). The real serial
   path has run against the device once: a kiosk `sweep` under the standing approval, 60 kHz to
   30 MHz, `frx50`, COMPLETE with 51 records, then `off` acknowledged (BENCH_RECORD
   BR-2026-12-07-05). The per-run token path has not run against the device.
@@ -27,6 +27,7 @@ only, with one exception: `serial_adapter.py` imports pyserial, and only inside
 | jsonl | PROTOCOL.md JSON-lines server, simulation only |
 | serial_adapter | the real one-sweep adapter: approvals, sweep lock, pre-open checks, pyserial, post-sweep `off` |
 | kiosk, cli | kiosk `sweep` command, `jsonl` command |
+| sweepdata, impedance, calibration, channels, baseline, cable, tdr, synth, analysis_cli | offline `analyze`: loader, metrics, SOL calibration, U02 planning, baselines, cable, TDR, synthetic fixtures |
 
 ## `sweep`: one kiosk sweep, JSON out
 
@@ -174,6 +175,25 @@ This section describes the call. Nothing in greybeard-ale-public is built or cha
 - **A result never grants transmitter permission** and does not certify high-power matching
   (AA-18); `transmitter_permission` is always false.
 - **Usage errors** (exit 2) produce no JSON. Treat them as a kiosk defect.
+
+## `analyze`: offline analysis of saved sweeps
+
+`python3 -m greybeard_aa30zero analyze <analysis> ...` reads a saved kiosk JSON result, its CSV or
+an `analyze synth` file and prints one JSON object. It opens no port, starts no sweep and writes no
+file. Methods, formulas, sources, limits and verified examples are in
+[ANALYSIS](../docs/ANALYSIS.md).
+
+| Analysis | What it does |
+|---|---|
+| `metrics [--cal FILE]` | per-point Gamma, SWR, RL, Z, series/parallel and L/C equivalents, Smith point; minimum SWR, resonances, SWR bandwidth |
+| `cal-build` | open/short/load error terms; prints the calibration file. A DUT must match its frequencies exactly or is refused |
+| `channels-plan`, `channels-eval` | one narrow sweep request per channel (printed only, no approval flag), and per-channel results |
+| `baseline-save`, `baseline-compare` | save a sweep as a baseline; point-by-point deltas against a required tolerance |
+| `cable`, `z0` | length or velocity factor from resonances, loss, characteristic impedance |
+| `tdr`, `tdr-plan` | distance to fault, "low resolution: ~c*VF/(2*span)" |
+| `synth` | labelled synthetic sweeps for tests and examples |
+
+Exit codes: 0 OK; 1 REFUSED (reason in the JSON); 2 usage error.
 
 ## `jsonl`: offline JSON-lines protocol
 

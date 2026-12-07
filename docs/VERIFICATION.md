@@ -118,3 +118,20 @@ where they differ.
 The first real run of the kiosk `sweep` command (standing approval, 60 kHz–30 MHz, `frx50`,
 51 records, then `off` → `OK`) is BR-2026-12-07-05. It is the only run of `PySerialTransport`
 against the device. The "Serial adapter" and "Not covered" bullets above predate it.
+
+## Offline analyses — 2026-12-07, branch feat/analysis
+
+Command, from the repo root: `python3 -m unittest discover -s tests -v`. Python 3.12.3, standard library only. Verbatim summary: `Ran 246 tests in 1.650s` / `OK`, exit 0. Every AN test uses synthetic models (analytic loads, lossy lines, injected SOL error terms) or the B03 replay through the mock. No serial port, device or network; nothing is swept.
+
+| ID | Test file (tests/) | Tests | Result |
+|---|---|---|---|
+| AN01 | test_an01_sol_calibration.py: U04 SOL. Recovers 200 random injected error-term sets exactly, and the fixture's terms through 6-decimal records (error < 1e-6); known-R load; raw-reference invariance; singular systems refused; grid mismatch, uncovered or off-by-1-Hz DUT refused (no extrapolation); provenance; malformed calibration files refused; \|Gamma\| > 1 not clamped | 20 | PASS |
+| AN02 | test_an02_metrics.py: U01/U03 against 100, 25, 50+j50 and capacitive loads; match, open and beyond-unit-circle; series RLC resonance and analytic SWR-2 edges; sweep-edge bandwidth; loader strictness (non-COMPLETE, quarantined, tampered, NaN, unordered, oversize); B03 replay JSON and CSV agree, SWR 1.179175 | 16 | PASS |
+| AN03 | test_an03_channels.py: U02 plan puts a record on each channel (even N only), refuses odd N and non-dividing spans, lists out-of-range channels, prints no approval flag; evaluation by exact Hz, PASS/FAIL/NOT_MEASURED | 9 | PASS |
+| AN04 | test_an04_baseline.py: U05 save/load keeps verbatim records; analytic deltas; tolerance required; grid and provenance mismatch refused | 6 | PASS |
+| AN05 | test_an05_cable.py: U06 length and VF from open and short lines (10 m, 25 m, 6 m; VF 0.66, 0.82); single crossing and no crossing; U08 loss = RL/2 (0.03 dB/m), with and without `--line-ohm`; U09 Z0 from open/short (50, 75, 93 ohm) and from R extremes (75 ohm) | 13 | PASS |
+| AN06 | test_an06_tdr.py: radix-2 FFT against a naive DFT; windows; bandpass fault at 10 m and 37 m; stated resolution 3.3 m and range; lowpass open/short sign, distance and 50/75 ohm impedance profile; harmonic plan; non-uniform and non-harmonic grids refused | 10 | PASS |
+| AN07 | test_an07_analyze_cli.py: CLI chain synth -> cal-build -> metrics/channels-eval/tdr --cal; no analysis module imports the sweep path, `os` or `subprocess`, or writes files; outputs offline with no permission; exit codes | 6 | PASS |
+
+- **Mutation check (SOL maths, `calibration.py`).** Nine injected defects, each caught by AN01/AN07: the Ga·Gm matrix term, the e01e10 sign, the correction denominator sign, the forward-model sign, a Cramer column swap, the determinant guard removed, the coverage check removed, the raw reference swapped for the calibration reference, and the load standard ignoring `--load-ohm`. The determinant guard first survived; AN01 then gained a truly singular case (all standards read alike) and it was caught.
+- **Not covered.** No analysis has run on a real calibration, cable or antenna sweep. Real accuracy is ND-14. Whether firmware 150 reports an open standard inside the published R/X range is NOT DETERMINABLE.
