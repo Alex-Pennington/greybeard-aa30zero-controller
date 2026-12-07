@@ -94,6 +94,7 @@ Alex ruled both in his question dialog on 2026-12-07, relayed by the coordinator
 **How Ruling A is implemented (coordinator's brief):**
 - A standing-approval file, `config/local-standing-approval.json`, is an alternative to the per-run token. It is gitignored by `config/local*`, and only the coordinator creates it. `config/standing-approval.example.json` shows its shape.
 - The file names the ruling and the attestation "bench, dummy load, no antenna, no transmitter path". It is not consumed.
+  > **Widened 2026-12-07 by Ruling C** (see "Ruling C" below). The file may instead carry the Ruling C form. A Ruling A file stays valid and still covers only the dummy load. The text above is kept.
 - A standing run still makes one sweep per invocation. It takes a lock (`config/local-sweep.lock`, `fcntl.flock`, non-blocking), so two runs cannot overlap. A held lock refuses the run with `BUSY`. Nothing waits, retries, loops or schedules.
 - Every kiosk result's JSON carries `approval_basis`. The per-run token path is unchanged.
 - **Inference, not part of the ruling:** the file is a record of the ruling, not evidence of the bench state. Whether the analyzer is on a dummy load at the moment of a click is NOT DETERMINABLE from software (AGENTS.md:6). Alex's own option text sets that condition.
@@ -119,6 +120,8 @@ Alex ruled both in his question dialog on 2026-12-07, relayed by the coordinator
 - **Reading.** Ruling A approves standing kiosk sweeps on the bench into the dummy load. For that scope only, it stands in for the independent safety evidence that AGENTS.md:6 ("No physical connection or active test without separate owner approval and independent safety review") and SPECIFICATION AA-07 ("independently observed safe isolated route, transmitter inhibit and no external RF before ... sweep permission") require. This is the same way the "B03 override" above stood in for them for the single B03 sweep.
 - **Evidence basis.** The attestation in the standing file, "bench, dummy load, no antenna, no transmitter path", is the evidence basis. Nothing in software verifies it. The kiosk's real `sweep` path reads no route, inhibit or RF observation (host/README.md; `host/greybeard_aa30zero/serial_adapter.py`).
 - **Limits, from the option text.** Antenna use stays out. There is one sweep per click, with no schedule, loop or retry. The reading does not address per-run token sweeps. AGENTS.md and SPECIFICATION.md are unchanged.
+
+> **Superseded in part 2026-12-07 by Ruling C** (see "Ruling C" below). Ruling C widens the standing approval from the dummy load to the bench standards and bench coax its option names. This reading of Ruling A is kept as written. It is not restated for Ruling C here; see the open item under "Ruling C".
 
 ## READY requires the safe fixture — 2026-12-07
 
@@ -148,3 +151,20 @@ Alex ruled both in his question dialog on 2026-12-07, relayed by the coordinator
 - **TDR.** Bandpass works on any uniform grid; lowpass needs a harmonic grid (`tdr-plan`). The lowpass DC term is extrapolated and flagged (`DC_EXTRAPOLATED`). The step sum starts in the last 1/8 of the period (negative time), and the stated range shrinks to match. Every TDR output carries "low resolution: ~c*VF/(2*span)".
 - **Synthetic fixtures** (`analyze synth`) are labelled `simulated`, `synthetic`, profile `synthetic`, and carry their model. They are refused when mixed with real sweeps.
 - **Open (NOT DETERMINABLE).** Whether sweeps into open or short standards or a disconnected cable fall within Ruling A's "into a dummy load". Which physical standards exist at the bench. Whether firmware 150 reports an open standard inside the published R/X range.
+  > **Superseded in part 2026-12-07 by Ruling C** (see "Ruling C" below). The first question is answered: a standing approval in the Ruling C form covers sweeps into an open, a short, a 50 Ω load, or bench coax open or terminated in a resistor. Ruling A alone still covers only the dummy load. Which standards exist at the bench, and the open-standard range, stay open. The text above is kept.
+
+## Ruling C — 2026-12-07
+
+Alex ruled in his question dialog on 2026-12-07, relayed by the coordinator (ymir) in the worker brief. This is the option he chose, not his sentence. The option text is the coordinator's wording; his act was choosing it.
+
+- **Ruling C, option chosen: "Extend to bench standards (Recommended)".** The option read: "Standing approval also covers kiosk sweeps into an open, a short, a 50 Ω load, or a coax with no far-end connection or with a resistor on it. Still bench only, one sweep per click, never an antenna or transmitter path."
+- **It widens Ruling A.** Ruling A's text, in "Rulings A and B" above, is kept, and a Ruling A standing file stays valid.
+
+**How Ruling C is implemented (coordinator's brief):**
+- `config/local-standing-approval.json` matches either form exactly: the Ruling A form, unchanged (`config/standing-approval.example.json`), or the Ruling C form (`config/standing-approval-c.example.json`). The Ruling C form names "Ruling C", carries the option label and option text verbatim, adds `"widens": "Ruling A"`, and has the attestation "bench, standards or dummy load or bench coax, no antenna, no transmitter path". An optional `note` is allowed in both. The file is read as UTF-8, so the Ω may be a literal or `\u03a9`.
+- A real `sweep` takes an optional `--fixture` naming what is on the port: `dummy-load`, `open`, `short`, `load`, `coax-open` or `coax-terminated`. With no `--fixture`, the fixture is `dummy-load`, so existing calls are unchanged.
+- Under Ruling A, only `dummy-load` is accepted. Under Ruling C, any of the six is. A per-run token attests `isolated_dummy_load`, so it accepts only `dummy-load`. A fixture outside the ruling is refused with `APPROVAL_REQUIRED` before the lock and before the port opens, and a token is not consumed. An unknown fixture is refused with `BAD_RANGE`.
+- The fixture is recorded in `approval_basis.fixture` and `metadata.fixture`, with `name`, `defaulted`, `verified_by_software: false` and a notice. `approval_basis.ruling` and `metadata.approval_ruling` name the ruling the sweep ran under (`null` for a per-run token).
+- **The fixture is a label and attestation only.** Software cannot verify what is on the port (AGENTS.md:6). The output says so.
+- **Tests.** `tests/test_standing_ruling_c.py`.
+- **Open, for the coordinator.** Whether the "Scope of Ruling A" reading (the standing approval stands in for the evidence AGENTS.md:6 and SPECIFICATION AA-07 require) extends to Ruling C's fixtures is not recorded. This entry does not make that reading.

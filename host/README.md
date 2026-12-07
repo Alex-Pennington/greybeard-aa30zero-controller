@@ -11,7 +11,7 @@ only, with one exception: `serial_adapter.py` imports pyserial, and only inside
   BR-2026-12-07-05). The per-run token path has not run against the device.
 - **Run from:** `host/`, as `python3 -m greybeard_aa30zero <command>`, or from anywhere with
   `PYTHONPATH=<repo>/host`. The standing-approval file and the sweep lock are found relative to
-  the package, not to the working directory (`serial_adapter.py:61-63`).
+  the package, not to the working directory (`serial_adapter.py:67-69`).
 
 | Module | Role |
 |---|---|
@@ -35,7 +35,7 @@ only, with one exception: `serial_adapter.py` imports pyserial, and only inside
 python3 -m greybeard_aa30zero sweep --center-hz HZ --span-hz HZ --points N
         [--reference-ohm OHM] [--csv] [--off-after-sweep]
         (--simulate [--profile ID] [--load 50|25|100|reactive|b03-replay]
-         | --port PORT (--approval TOKEN.json | --standing))
+         | --port PORT (--approval TOKEN.json | --standing) [--fixture F])
 ```
 
 | Option | Meaning |
@@ -50,6 +50,7 @@ python3 -m greybeard_aa30zero sweep --center-hz HZ --span-hz HZ --points N
 | `--port PORT` | real run: an explicit `/dev/ttyACMn` or `/dev/serial/by-id/...` path. There is no enumeration |
 | `--approval TOKEN.json` | real run with a per-run token, which is consumed |
 | `--standing` | real run under the standing approval (`config/local-standing-approval.json`); takes the sweep lock |
+| `--fixture F` | real run: what is on the analyzer port, one of `dummy-load` (default), `open`, `short`, `load`, `coax-open`, `coax-terminated`. Ruling A and a per-run token accept only `dummy-load`; Ruling C accepts all six. A label and attestation only: software cannot verify it |
 | `--off-after-sweep` | send `off` once after a COMPLETE sweep. Off by default |
 | `--csv` | add the CSV export to the JSON as `csv` |
 
@@ -65,7 +66,7 @@ written. The real-run lines are the BR-2026-12-07-05 command and the refusal pat
 A run without `--simulate` uses the `aa30zero-fw150-bench` profile at 38400 8N1. It stops before
 opening the port unless all of these pass, in order:
 
-1. **The port path** matches `/dev/ttyACMn` or `/dev/serial/by-id/...` (`serial_adapter.py:51`).
+1. **The port path** matches `/dev/ttyACMn` or `/dev/serial/by-id/...` (`serial_adapter.py:57`).
 2. **The approval** is present and valid:
    - **Per-run token.** A JSON file that must match the request exactly:
      ```json
@@ -76,15 +77,21 @@ opening the port unless all of these pass, in order:
      ```
      An optional `note` field is allowed. Any other field, a missing field, or a mismatch refuses
      the run. If `TOKEN.json.used` exists, the run is refused.
-   - **Standing approval (Alex's Ruling A).** `config/local-standing-approval.json` must equal
-     `config/standing-approval.example.json` field for field. An optional `note` is allowed. The
-     file is gitignored, and only the coordinator creates it (DECISIONS "Rulings A and B"). It is
-     not consumed.
+   - **Standing approval (Alex's Ruling A or Ruling C).** `config/local-standing-approval.json`
+     must equal one of two forms field for field: `config/standing-approval.example.json` (Ruling
+     A, dummy load) or `config/standing-approval-c.example.json` (Ruling C, bench standards and
+     bench coax; it widens Ruling A). An optional `note` is allowed. The file is read as UTF-8,
+     is gitignored, and only the coordinator creates it (DECISIONS "Rulings A and B", "Ruling
+     C"). It is not consumed.
+   - **The fixture** (`--fixture`, default `dummy-load`) must be one the approval covers: Ruling
+     C covers all six, Ruling A and a per-run token only `dummy-load`. Otherwise the run is
+     refused with `APPROVAL_REQUIRED` before the lock is taken, and a token is not consumed. The
+     fixture is the operator's label; software cannot verify it.
 3. **The sweep lock** (both paths): the run takes a non-blocking exclusive `flock` on
    `config/local-sweep.lock` from before the pre-open checks to after the close. If the lock is
    held, the run is refused with `BUSY`, nothing is sent and a token is not consumed. Nothing
-   waits or retries (`serial_adapter.py:413-430`, `:434-454`).
-4. **Pre-open checks** (read-only, `serial_adapter.py:255`): the device's USB ID is `2341:0043`,
+   waits or retries (`serial_adapter.py:465-487`, `:489-516`).
+4. **Pre-open checks** (read-only, `serial_adapter.py:304`): the device's USB ID is `2341:0043`,
    and `fuser PORT` reports no holder.
 5. **Token consumption** (token path only): the token is renamed to `TOKEN.json.used`. From here
    a failure is final for that token.
@@ -93,7 +100,7 @@ Every byte written after the open also passes the command allow-list (`allowlist
 only `ver`, `off`, `fq<digits>`, `sw<digits>` and `frx<digits>`, each CRLF-terminated. Anything
 else raises `CommandRefused` before it reaches the port.
 
-`--simulate` together with `--port`, `--approval` or `--standing` is a usage error. So is giving
+`--simulate` together with `--port`, `--approval`, `--standing` or `--fixture` is a usage error. So is giving
 both `--approval` and `--standing`, or giving neither `--simulate` nor `--port`.
 
 **Sequence.** The port opens once (pyserial, `exclusive=True`, no flow control). Then:
@@ -135,13 +142,13 @@ One JSON object on stdout, with sorted keys and no NaN or Infinity (`export.py:1
 | `frx_sent` | whether `frx` may have reached the wire |
 | `rf_state` | always `"UNKNOWN"` |
 | `notice` | after `frx`: "RF state UNKNOWN after frx: ... Remove the analyzer's power (unplug the Uno USB) to stop RF." Otherwise a notice that `frx` was not sent and RF state is still UNKNOWN while the analyzer is powered |
-| `approval_basis` | on every output, refusals included. `kind` (`simulation`, `per-run-token` or `standing`) and `accepted`. An accepted token adds `gate`, `approver`, `date`, `attestations`, `consumed_to` and `lock`. An accepted standing approval adds `ruling`, `ruling_option`, `ruling_date`, `approver`, `relayed_by`, `attestation`, `file` and `lock` |
+| `approval_basis` | on every output, refusals included. `kind` (`simulation`, `per-run-token` or `standing`) and `accepted`. An accepted token adds `gate`, `approver`, `date`, `attestations`, `consumed_to`, `lock`, `ruling` (`null`) and `fixture`. An accepted standing approval adds `ruling` (`Ruling A` or `Ruling C`), `ruling_option`, `ruling_date`, `approver`, `relayed_by`, `attestation`, `file`, `lock` and `fixture`, and `widens` under Ruling C. `fixture` is `{name, defaulted, verified_by_software: false, notice}`: the operator's label, not a measurement |
 | `post_sweep_off` | `null` without `--off-after-sweep`. Otherwise `requested`, `sent` (true, false or `"UNKNOWN"`), `reply` (verbatim lines), `reply_hex`, `verdict` (`OK`, `SILENCE`, `OTHER` or `SESSION_LOST`), `end` (`quiet`, `max`, `overflow` or a session-lost message), `not_sent_reason`, `evidence`, and `rf_off_verified`, which is always false |
 | `request` | `center_hz`, `span_hz`, `points_arg`, `reference_ohm`, `start_hz`, `end_hz` |
 | `profile` | the profile in full, including `hardware_verified: false` and its `evidence` |
 | `validity` | `simulated`, `completion`, `complete`, `partial`, `quarantined`, `calibration` (`UNCALIBRATED` unless a calibration record is supplied), `calibrated`, `profile_hardware_verified`, `count_expected`, `count_received`, `reference_ohm`, and `transmitter_permission`, which is always false |
 | `records[]` | `record`: `raw_line`, `raw_frequency_mhz`, `frequency_hz`, `resistance_ohm` and `reactance_ohm` (the device's strings). `metrics`: `z_mag_ohm`, `phase_deg`, `gamma_re`, `gamma_im`, `gamma_mag`, `swr` with `swr_status`, `return_loss_db` with `return_loss_status`, `flags`, `validity` (`VALID`, `FLAGGED` or `INVALID`) and `reason` |
-| `metadata` | schema `greybeard-aa30zero/sweep-metadata/1`: sweep ID, monotonic and UTC times (UTC on real runs), profile, completion, counts, request, calibration, `rf_state`, `rf_notice`, `transmitter_permission` |
+| `metadata` | schema `greybeard-aa30zero/sweep-metadata/1`: sweep ID, monotonic and UTC times (UTC on real runs), profile, completion, counts, request, calibration, `rf_state`, `rf_notice`, `transmitter_permission`. A real run adds `fixture` (as in `approval_basis`) and `approval_ruling` (`Ruling A`, `Ruling C`, or `null` for a token) |
 | `trace` | every open, tx, rx and close, with `t_s` (seconds from the open) and `hex` |
 | `csv` | with `--csv` only: the CSV export, including the `simulated`, `completion` and `calibration` columns |
 | `pre_open_checks` | on a REFUSED output only: `[{name, ok, detail}]` |
@@ -162,7 +169,8 @@ This section describes the call. Nothing in greybeard-ale-public is built or cha
   the exit code for flow, and the JSON for display.
 - **Never** sweep at kiosk startup, on a timer, in a loop, or as a retry after a failure. A second
   sweep is a second click (Ruling A: "One sweep per click: no schedule, no loop, no retry").
-- **Approval.** On the bench, pass `--standing`. Do not create, copy or edit the standing file
+- **Approval.** On the bench, pass `--standing`, and `--fixture` with what the operator says is on
+  the port (default `dummy-load`). Under a Ruling A file only `dummy-load` runs. Do not create, copy or edit the standing file
   from the kiosk; only the coordinator creates it. A `BUSY` refusal means another sweep is
   running. Show it, and do not queue the request.
 - **Do not kill a running sweep to enforce a short timeout.** The tool's own deadlines end every
