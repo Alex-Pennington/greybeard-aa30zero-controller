@@ -79,6 +79,22 @@ Command, from the repo root: `python3 -m unittest discover -s tests -v`. Python 
 - **Mutation check.** Two injected defects were each caught: `post_sweep_off` sending regardless of sweep status (1 failure), and the lock taken shared instead of exclusive (2 failures).
 - **Not covered.** The standing path and `--off-after-sweep` have never run against the device through the kiosk command. Only `bench_b04_off.py` has (BR-2026-12-07-04).
 
+## Allow-list, READY rule and sweep lock — 2026-12-07, branch fix/allowlist-ready-lock
+
+Command, from the repo root: `python3 -m unittest discover -s tests -v`. Python 3.12.3. Verbatim summary: `Ran 191 tests in 1.475s` / `OK`, exit 0. All tests are offline: MockTransport, FakeClock, MockSafety, injected pre-open checks, and stand-in serial objects. The suite creates no file under `config/`.
+
+| ID | Test file (tests/) | Tests | Result |
+|---|---|---|---|
+| A06 | test_command_allowlist.py: the write-boundary allow-list admits only `ver`, `off`, `fq<digits>`, `sw<digits>` and `frx<digits>`, CRLF-terminated, lower-case ASCII, 1 to 9 digits, at most 16 bytes, one command per write. `BOOTLOADER`, `FLASH*`, `on`, upper case, embedded CR or LF, NUL and non-ASCII are refused before any byte goes out, on MockTransport and on PySerialTransport with a stand-in port object. Every command the request builder makes passes, and so do the fixed bytes of `bench_b02_ver.py`, `bench_b03_sweep.py` and `bench_b04_off.py`, read with `ast` | 11 | PASS |
+| A07 | test_ready_requires_safety.py: READY only with a valid safety observation. An unsafe identify stops in CONFIGURE and `measure` refuses with the safety reason; nothing promotes CONFIGURE to READY on its own; a safety loss or a stale observation while READY latches FAULT, cleared only by `acknowledge`; `jsonl --scenario unsafe` never reports READY (AA-07, AA-08, AA-19) | 7 | PASS |
+| A08 | test_sweep_lock_all_runs.py: per-run-token runs take the sweep lock. A held lock refuses with `BUSY` before the pre-open checks, before token consumption and before any open, and the token stays usable; the lock is held for the whole run and released after a refusal; a bad token is refused before the lock; token and standing runs share one lock through `kiosk_sweep` | 7 | PASS |
+
+- **Mutation check, allow-list.** 20 mutants of `allowlist.py` and of the two transport write paths (`transport.py`, `serial_adapter.py`), each run against `test_command_allowlist.py`. 18 were killed. The 2 survivors are equivalent mutants:
+  - `\d` in place of `[0-9]`: a bytes pattern matches ASCII digits only, so the two are the same;
+  - `>=` in place of `>` on the 16-byte bound: the pattern already caps a command at 14 bytes, so no input reaches 16.
+- **Existing tests changed.** A01, A02 and A04 now pass a lock path under `<repo>/.tmp` on their token runs, because token runs now take the lock.
+- **Not covered.** The bench scripts write through pyserial directly and are not routed through the allow-list; only their fixed bytes are checked. `PySerialTransport.write` is checked with a stand-in port object, never against a port. The allow-list, READY rule and lock on token runs have not run against the device.
+
 ## Physical gates B01–B07 — status 2026-12-07
 
 > *Superseded 2026-12-07: "Physical gates (not authorized by this plan)" above still holds for
