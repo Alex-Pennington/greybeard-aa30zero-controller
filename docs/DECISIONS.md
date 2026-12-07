@@ -99,3 +99,8 @@ Alex ruled both in his question dialog on 2026-12-07, relayed by the coordinator
 - **Inference, not part of the ruling:** the file is a record of the ruling, not evidence of the bench state. Whether the analyzer is on a dummy load at the moment of a click is NOT DETERMINABLE from software (AGENTS.md:6). Alex's own option text sets that condition.
 
 **Ruling B** is carried out as gate B04-off, BENCH_RECORD BR-2026-12-07-04, with the tool `host/bench_b04_off.py`. It overrides AGENTS.md:5 ("No guessed stop command") and the "refuse `OFF`" recommendation in CAPABILITY_SURVEY §3.5, for this one session only. `off` is the family-documented command (CAPABILITY_SURVEY §3.1, row `OFF`), not a guess. `ON` stays unsent.
+
+**Ruling B result and the kiosk `off` step.** B04-off ran once. Firmware 150 replied `OK\r\n` to `off`, about 20 ms after the send, following a complete `frx2` (BENCH_RECORD BR-2026-12-07-04). The condition in Ruling B ("If it acks") is therefore met.
+- The adapter gains `--off-after-sweep`, which sends `off` once, only after a COMPLETE sweep.
+- It is off by default. That `off` is acknowledged rests on this one observation, and the analyzer's reply proves only that the command was accepted.
+- D05 is unchanged: whether RF stops after `off` is NOT DETERMINABLE without an independent observer, and Alex, unplugging the USB, stays the backstop.

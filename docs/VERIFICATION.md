@@ -66,3 +66,15 @@ How each test meets its requirement:
   - the bench profile completing without `OK`.
 - **Serial adapter.** It was tested only against MockTransport. `PySerialTransport.open()` has never run, so its behaviour on hardware is NOT DETERMINABLE from this suite.
 - **Not covered.** Resonance and bandwidth analysis (SPECIFICATION Math) is not implemented and has no test.
+
+## Standing approval and post-sweep `off` — 2026-12-07, branch feat/standing-approval-off
+
+Command, from the repo root: `python3 -m unittest discover -s tests -v`. Python 3.12.3. Verbatim summary: `Ran 166 tests in 1.174s` / `OK`, exit 0. All tests are offline: MockTransport, FakeClock, injected pre-open checks, and a fake serial object for the bench tool.
+
+| ID | Test file (tests/) | Tests | Result |
+|---|---|---|---|
+| A04 | test_standing_approval.py: Ruling A standing file (exact, not consumed), sweep lock (`BUSY`, held during the run, released after a failure), `approval_basis` on every output, token path unchanged, optional post-sweep `off` (once, only after COMPLETE, reply verbatim, never `rf_off_verified`) | 16 | PASS |
+| A05 | test_b04_off_tool.py: `bench_b04_off.py` against a fake serial object (off once after OK, nothing after a missing OK, reply verbatim, gates, single-use token) | 11 | PASS |
+
+- **Mutation check.** Two injected defects were each caught: `post_sweep_off` sending regardless of sweep status (1 failure), and the lock taken shared instead of exclusive (2 failures).
+- **Not covered.** The standing path and `--off-after-sweep` have never run against the device through the kiosk command. Only `bench_b04_off.py` has (BR-2026-12-07-04).

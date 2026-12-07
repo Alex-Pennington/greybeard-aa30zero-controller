@@ -21,14 +21,21 @@
 
 ## Kiosk interface (for greybeard-ale-public)
 
-This section describes the call a kiosk would make. Nothing outside this repo is built or changed. The kiosk runs one process per operator request and reads one JSON object from stdout. It must not loop, schedule, retry or sweep at startup. Each real sweep needs a new approval token.
+This section describes the call a kiosk would make. Nothing outside this repo is built or changed. The kiosk runs one process per operator request and reads one JSON object from stdout. It must not loop, schedule, retry or sweep at startup. Each real sweep needs either a new approval token or the standing approval.
 
 ```
 python3 -m greybeard_aa30zero sweep --center-hz HZ --span-hz HZ --points N
-        [--reference-ohm OHM] [--csv]
+        [--reference-ohm OHM] [--csv] [--off-after-sweep]
         (--simulate [--profile ID] [--load 50|25|100|reactive|b03-replay]
-         | --port /dev/ttyACMn --approval TOKEN.json)
+         | --port /dev/ttyACMn (--approval TOKEN.json | --standing))
 ```
+
+- **`--standing` (Alex's Ruling A, DECISIONS "Rulings A and B").** This uses `config/local-standing-approval.json` in place of a per-run token. The file is gitignored, and only the coordinator creates it; `config/standing-approval.example.json` shows the exact contents. It must name Ruling A, the option text and the attestation "bench, dummy load, no antenna, no transmitter path", and it is not consumed.
+  - Each invocation still runs one sweep. The run holds a non-blocking `flock` on `config/local-sweep.lock` from before the pre-open checks to after the close. If another run holds the lock, the run is refused with `BUSY` (exit 1) and nothing is sent. Nothing waits, retries, loops or schedules.
+  - `--approval` and `--standing` together are a usage error.
+- **`--off-after-sweep` (Ruling B), off by default.** It sends `off` CRLF once, only after the sweep is COMPLETE, meaning its trailing `OK` and the quiet window have passed. It is never sent mid-sweep, and never after a NOT_RUN, PARTIAL or INVALID sweep. The tool reads for 5 s of quiet (20 s max) and records the reply verbatim in `post_sweep_off`.
+  - That firmware 150 acks `off` rests on one observation (BENCH_RECORD BR-2026-12-07-04).
+  - An `OK` is not RF-off evidence: `rf_off_verified` is always false, and `rf_state` stays `UNKNOWN`.
 
 - **`--points N`.** This is the N in `frx<N>`. The bench profile returns N+1 records followed by `OK`.
 - **Request limits.** The span must be positive and even. The endpoints must lie within 60,000–30,000,000 Hz.
@@ -56,6 +63,12 @@ python3 -m greybeard_aa30zero sweep --center-hz HZ --span-hz HZ --points N
 
 **Output** (schema `greybeard-aa30zero/kiosk-sweep/1`). Fields:
 - `status`, `reason`, `detail`, `frx_sent`.
+- `approval_basis`, on every output, refusals included:
+  - `kind`: `simulation`, `per-run-token` or `standing`.
+  - `accepted`.
+  - For an accepted token: its gate, approver, date, attestations and `consumed_to`.
+  - For an accepted standing approval: the ruling, option, date, approver, relayed_by, attestation, file and lock.
+- `post_sweep_off`: `null` unless `--off-after-sweep` was given. Otherwise it holds `sent`, `reply` (verbatim lines), `reply_hex`, `verdict` (`OK`, `SILENCE` or `OTHER`), `end`, `not_sent_reason`, `evidence` and `rf_off_verified` (always false).
 - `rf_state`: always `"UNKNOWN"`.
 - `notice`: "RF state UNKNOWN after frx: ... unplug the Uno USB" whenever frx was sent.
 - `request`, `profile`.
@@ -75,4 +88,4 @@ Refusals have `status: "REFUSED"` and no records.
 
 ## Bench tools
 
-`bench_b02_ver.py` and `bench_b03_sweep.py` are the single-use bench tools recorded in BENCH_RECORD. They are unchanged.
+`bench_b02_ver.py`, `bench_b03_sweep.py` and `bench_b04_off.py` are the single-use bench tools recorded in BENCH_RECORD. B02 and B03 are unchanged. `bench_b04_off.py` (BR-2026-12-07-04) sends one sweep, then `off` once after the trailing `OK`.
