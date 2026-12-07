@@ -13,7 +13,7 @@ From the repo root, with Python 3.11 or later and no extra packages (pyserial is
 python3 -m unittest discover -s tests -v
 ```
 
-The expected summary is `Ran 191 tests` / `OK`, exit 0. To run one file, keep `discover`, because the tests import
+The expected summary is `Ran 271 tests` / `OK`, exit 0. To run one file, keep `discover`, because the tests import
 `tests/support.py` as a top-level module:
 
 ```sh
@@ -58,8 +58,15 @@ results are in [VERIFICATION](../docs/VERIFICATION.md).
 | A06 | test_command_allowlist.py | 11 | write-boundary allow-list: only `ver`, `off`, `fq`/`sw`/`frx` plus digits, CRLF, ASCII, at most 16 bytes; `BOOTLOADER`, `FLASH*`, `on`, upper case, embedded CR/LF and non-ASCII refused before any byte goes out, on MockTransport and on PySerialTransport with a stand-in port object; the bench scripts' fixed bytes pass | 02 |
 | A07 | test_ready_requires_safety.py | 7 | READY only with a valid safety observation; unsafe identify stops in CONFIGURE and `measure` refuses with the safety reason; no automatic promotion; a safety loss while READY latches FAULT; `jsonl --scenario unsafe` | 07, 08, 19 |
 | A08 | test_sweep_lock_all_runs.py | 7 | per-run-token runs take the sweep lock: `BUSY` before checks, consumption or open, token kept; lock held for the whole run and released after a refusal; token and standing runs share one lock | — |
+| AN01 | test_an01_sol_calibration.py | 20 | U04 SOL: injected error terms recovered exactly and through 6-decimal records; known-R load; singular systems, grid mismatch and uncovered or off-by-1-Hz DUT refused; \|Gamma\| > 1 not clamped | — |
+| AN02 | test_an02_metrics.py | 16 | U01/U03 against analytic loads; series RLC resonance and SWR-2 edges; loader refuses incomplete, tampered, NaN and unordered input; B03 replay JSON and CSV agree | 15 |
+| AN03 | test_an03_channels.py | 9 | U02 plan lands a record on each channel, prints no approval flag; exact-Hz evaluation | — |
+| AN04 | test_an04_baseline.py | 6 | U05 baseline round trip, analytic deltas, required tolerance, mismatch refused | — |
+| AN05 | test_an05_cable.py | 13 | U06 length and VF, U08 loss, U09 Z0 (open/short and resistor) on synthetic lossy lines | — |
+| AN06 | test_an06_tdr.py | 10 | FFT against a naive DFT; TDR fault distance, resolution and range, bandpass and lowpass | — |
+| AN07 | test_an07_analyze_cli.py | 6 | `analyze` CLI chain; analysis modules import no sweep path and write no file | 18 |
 
-The per-file counts above come from counting `def test_` in each file; together they make the 191.
+The per-file counts above come from counting `def test_` in each file; together they make the 271.
 
 ## Mutation checks
 
@@ -81,11 +88,16 @@ These were run by the workers who wrote the suites. They were not rerun for this
   only), and `>=` in place of `>` on the 16-byte bound (the pattern already caps a command at
   14 bytes).
 
+- **SOL calibration** (VERIFICATION.md, "Offline analyses"). Nine injected defects in
+  `calibration.py`, all caught by AN01/AN07. The determinant guard survived at first and was
+  caught after a truly singular case was added.
+
 ## Not covered
 
 - No test exercises `PySerialTransport` against a port. Its only run against hardware is the
   bench session BR-2026-12-07-05, which is a record, not a test.
 - `bench_b02_ver.py` and `bench_b03_sweep.py` have no test file in this directory.
-- Resonance and bandwidth analysis is not implemented, and has no test (VERIFICATION.md).
+- The analyses are tested on synthetic models and the B03 replay only, never on a real
+  calibration, cable or antenna sweep.
 - No test can show that the analyzer is on a dummy load, or that RF stops. Those are bench facts
   (AGENTS.md:6).

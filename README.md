@@ -32,7 +32,7 @@ a bench with a dummy load; there is no antenna and no transmitter path.
 | B04-off, `off` once after a sweep | PASS: `off` gets `OK`; RF-off not verified | BR-2026-12-07-04 |
 | Kiosk `sweep`, first real run (standing approval, 60 kHz–30 MHz, `frx50`) | PASS: 51 records, then `OK`; `off` gets `OK` | BR-2026-12-07-05 |
 
-Offline tests: 166 pass ([VERIFICATION](docs/VERIFICATION.md), [tests](tests/README.md)).
+Offline tests: 271 pass ([VERIFICATION](docs/VERIFICATION.md), [tests](tests/README.md)).
 Gates B05 to B07 (calibration, shared antenna, integration) are NOT RUN
 ([VERIFICATION](docs/VERIFICATION.md), physical gate status).
 
@@ -134,6 +134,18 @@ Example output, **illustrative**: trimmed from the simulated run above. Long fie
 Exit codes: 0 COMPLETE; 1 REFUSED or NOT_RUN (no `frx` sent); 2 usage error; 4 PARTIAL or
 INVALID (`frx` sent, data quarantined).
 
+Analyse a saved sweep offline. This opens no port, sends nothing and writes no file
+([ANALYSIS](docs/ANALYSIS.md)):
+
+```sh
+cd host
+python3 -m greybeard_aa30zero analyze metrics --input result.json
+```
+
+`analyze` also builds and applies an open/short/load calibration, plans and checks per-channel
+sweeps, compares a sweep with a saved baseline, and estimates cable length, velocity factor, loss,
+Z0 and distance to fault.
+
 ## Approval model
 
 A real sweep runs only with one of two approvals. A simulated sweep needs neither.
@@ -154,7 +166,7 @@ Neither file is evidence of the bench state. Each records a ruling and its condi
 
 | Path | Contents |
 |---|---|
-| `host/greybeard_aa30zero/` | the package: transaction, profiles, parser, metrics, export, serial adapter, kiosk `sweep`, JSON-lines simulator ([host/README](host/README.md)) |
+| `host/greybeard_aa30zero/` | the package: transaction, profiles, parser, metrics, export, serial adapter, kiosk `sweep`, JSON-lines simulator, offline `analyze` ([host/README](host/README.md)) |
 | `host/bench_b02_ver.py`, `bench_b03_sweep.py`, `bench_b04_off.py` | single-use bench tools, as recorded in BENCH_RECORD |
 | `tests/` | offline unittest suite ([tests/README](tests/README.md)) |
 | `config/` | `profile.example.json`, `standing-approval.example.json`; `config/local*` is gitignored |
@@ -172,6 +184,7 @@ Neither file is evidence of the bench state. Each records a ruling and its condi
 | [firmware/README](firmware/README.md) | Uno bridge and analyzer firmware state |
 | [BENCH_RECORD](docs/BENCH_RECORD.md) | every bench session, with byte traces (BR-2026-12-07-01 to -05) |
 | [DECISIONS](docs/DECISIONS.md) | open decisions D01–D11 and Alex's rulings |
+| [ANALYSIS](docs/ANALYSIS.md) | offline `analyze`: SOL calibration, metrics, channels, baselines, cable and TDR, with formulas and sources |
 | [CAPABILITY_SURVEY](docs/CAPABILITY_SURVEY.md) | what the AA-30.ZERO can do, with sources and the NOT DETERMINABLE register |
 | [RF_PLAN](docs/RF_PLAN.md) | the B03/B04 RF plan and its status |
 | [SPECIFICATION](docs/SPECIFICATION.md) | requirements AA-01 to AA-22, the state model and the math |
@@ -221,7 +234,8 @@ Neither file is evidence of the bench state. Each records a ruling and its condi
     sweeps on the bench into the dummy load, the coordinator reads Ruling A as standing in for it.
     The evidence basis is the standing file's attestation, which no software verifies (DECISIONS
     "Scope of Ruling A"). That is **a reading, not Alex's words**.
-- **Resonance and bandwidth analysis** (SPECIFICATION Math) is not implemented (VERIFICATION).
+- **Analyses have run on synthetic data and the B03 replay only.** No real calibration, cable or
+  antenna sweep has been analysed ([ANALYSIS](docs/ANALYSIS.md) §8, VERIFICATION AN01–AN07).
 
 ## Licence
 
