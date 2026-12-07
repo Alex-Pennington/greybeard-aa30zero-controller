@@ -5,8 +5,8 @@
   "physical_control_allowed": false,
   "installed_bridge": {
     "board": "Arduino Uno (owner reported)",
-    "firmware": "serial passthrough (owner reported)",
-    "host_baud": null,
+    "firmware": "RigExpert stock AA-30.ZERO Uno serial repeater example (owner ruling 2026-12-07; variant unverified)",
+    "host_baud": 38400,
     "native_baud_documented": 38400,
     "uart_selection": null,
     "reset_behavior": null

@@ -15,3 +15,22 @@
 | D11 | license and release policy |
 
 Record decision, evidence, approval and linked tests; all unknown physical values remain null. Owner report O confirms existing Uno passthrough, not actual sketch or baud. No license implied.
+
+## Evidence recorded 2026-12-07
+
+- **D01, bridge firmware.** Alex ruled on 2026-12-07, in the question dialog, that the Uno runs RigExpert's stock AA-30.ZERO Uno passthrough example ("Stock RigExpert example"). The firmware was not read back, so this is owner evidence, not a measurement. Two stock variants exist, and which one is installed is NOT DETERMINABLE:
+  - The official repo sketch [1] uses SoftwareSerial.
+  - The manufacturer page [2] compiles with `HW_SERIAL` defined. It copies pins directly, D4 to D1 and D0 to D7, and calls no `Serial.begin`. Its `#else` branch matches [1].
+- **D02, host baud.** 38400 8N1 on the Uno's hardware `Serial` (D0/D1, USB), per `AA-30_ZERO_serial_repeater.ino:16` `Serial.begin(38400)` in [1].
+  - The analyzer side is SoftwareSerial at 38400, RX on D4 and TX on D7 (`:11`, `:14`). This matches the analyzer's default UART2, with TX2 on D4 and RX2 on D7 [2].
+  - The `HW_SERIAL` variant in [2] does not set a rate. It is rate-transparent, so the host must also run at the analyzer's 38400.
+  - The 115200 figure in [2] appears only in a Processing host sample; the repo's Processing sketch [1] opens the port at 38400.
+  - The local schematic (`rigexpert_aa-30-zero_schematic.pdf`, msc-handoff manuals) shows UART1 and UART2 nets and a selector, and gives no rate.
+  - Still unverified: the actual jumper position, the 8N1 framing and the reset behaviour on this unit. The Uno USB identity is in BENCH_RECORD BR-2026-12-07-01.
+- **D03.** Firmware version: not established, because B02 was NOT RUN.
+- **Bench tool dependency.** pyserial (3.5, distro) is for the bench tool, and the M1 core stays stdlib-only. No bench tool was written, because B02 was held.
+- **Licence of sources.** [1] declares no licence, so it is cited by URL and not filed here. [2] is a manufacturer web page, so it is cited, not copied.
+
+[1] RigExpert Ukraine Ltd., "AA-30.ZERO", GitHub repository RigExpertDev/AA-30.ZERO, no licence declared, commit e3ae122. https://github.com/RigExpertDev/AA-30.ZERO
+
+[2] RigExpert, "Getting started with the ZERO", web page. https://old.rigexpert.com/products/antenna-analyzers/aa-30-zero/getting-started-with-the-zero/ (fetched via the Wayback Machine snapshot 20260716105137, because the live page returns HTTP 403)
