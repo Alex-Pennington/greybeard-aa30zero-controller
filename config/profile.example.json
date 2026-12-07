@@ -12,8 +12,8 @@
     "reset_behavior": null
   },
   "device_firmware": "AA-30 ZERO 150",
-  "frx_count_mode": null,
-  "completion_behavior": null,
+  "frx_count_mode": "N+1 (one observation, B03 2026-12-07)",
+  "completion_behavior": "OK line after last record (one observation; RF-off not evidenced)",
   "rf_off_verified": false,
   "independent_inhibit_verified": false,
   "route_isolation_verified": false,

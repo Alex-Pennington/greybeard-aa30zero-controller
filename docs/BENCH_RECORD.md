@@ -148,7 +148,42 @@ The 38400 rate rests on the stock source, not on a measurement.
 
 - **Approval for B03:** Alex, 2026-12-07, in his own words, relayed by the coordinator: "no need to be so worried, I have used this device before. plese proceed. it i need to i wull unplug it." The coordinator reads this as approval of B03, with Alex as the RF-off method (USB unplug) and no independent observer.
 - **B04: WAIVED BY OWNER.** This is not PASS. No independent RF-off evidence was taken.
-- **B03: NOT RUN yet.** The tool `host/bench_b03_sweep.py` was written and dry-run offline against a fake serial object only: no port and no hardware. It waits for the coordinator's go.
+- **B03: NOT RUN yet.** The tool `host/bench_b03_sweep.py` was written and dry-run offline against a fake serial object only: no port and no hardware. It waits for the coordinator's go. *Superseded by the run below.*
 - **RF state note.** RF state is UNKNOWN whenever the board is powered, not only after `frx`. RigExpert's page says the analyzer can be automated to "perform periodic measurements immediately after the power is applied" ([2], `wb_old.html.txt:117`). This is a record note, not a tool gate.
 - **Token.** `bench/private/approvals/B03.json`, bound to this record ID, records Alex's ruling as relayed by the coordinator from his own message. It is single-use: the tool refuses if `B03.json.used` exists or the log exists.
 - **Repo clauses overridden for this sweep:** see DECISIONS "B03 override".
+
+### B03 run, 2026-12-07: PASS (single sweep into the dummy load)
+
+- **Go:** the coordinator, after the RF_PLAN review, under Alex's ruling above.
+- **Session:** `python3 -I host/bench_b03_sweep.py /dev/ttyACM0 bench/private/approvals/B03.json bench/private/b03-sweep-20261207.jsonl`, 09:21:20Z to 09:21:29Z, exit 0.
+  - The four gates passed. The token was consumed to `B03.json.used`.
+  - The offline fake-serial tests passed before the run.
+
+| t (s) | dir | bytes |
+|---|---|---|
+| 3.005546 | tx | `ver\r\n` |
+| 3.025796 | rx | `AA-30 ZERO 150\r\n` |
+| 3.026123 | tx | `fq14500000\r\n` |
+| 3.046274 | rx | `OK\r\n` |
+| 3.046605 | tx | `sw1000000\r\n` |
+| 3.066939 | rx | `OK\r\n` |
+| 3.067268 | tx | `frx2\r\n` (no write after this) |
+| 3.148627-3.311435 | rx | records and the trailing reply below, in 4 chunks |
+
+Verbatim records, in MHz, ohm and ohm:
+
+```
+14.000000,58.825234,-1.480794
+14.500000,58.913628,-1.477532
+15.000000,58.842029,-1.621352
+OK
+```
+
+- **Count and completion.** Three records against `frx2`, which is the **N+1** profile and agrees with the FRX10 example. The trailing `OK` arrived with the last record, 244 ms after `frx`. The port closed after 5 s of quiet, with no abort and no bad lines.
+- **Reference impedance and calibration:** not stated by the device; NOT DETERMINABLE. The readings are uncalibrated.
+  - The readings (about 58.8 ohm, -1.5 ohm) are what the analyzer reported for the attached load.
+  - Whether that load is a 50-ohm dummy is the owner's report, not verified here.
+- **RF state after the run:** UNKNOWN. The device was left plugged in, and Alex, at the bench, is the RF-off method. No independent observer was used (B04 waived by owner).
+- **Result: B03 PASS.** It is one sweep and is not a repeatability or calibration result. **B04: WAIVED BY OWNER.**
+- **Raw log:** `bench/private/b03-sweep-20261207.jsonl`, private.

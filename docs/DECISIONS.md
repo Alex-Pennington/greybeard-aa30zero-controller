@@ -69,3 +69,6 @@ Record decision, evidence, approval and linked tests; all unknown physical value
   - WB9RAA's sketch on the same page says "frx3 returns 3 lines BEGIN,CENTER,END", which is N (`wb_old.html.txt:454`).
 
   The tool therefore accepts 2 or 3 records for `frx2` and reports which it saw. A trailing `OK` is recorded as a trailing reply, not as a malformed record.
+
+- **D04 evidence (B03, 2026-12-07).** `frx2` with `fq14500000` and `sw1000000` returned 3 records, at 14.0, 14.5 and 15.0 MHz, followed by `OK` (BENCH_RECORD BR-2026-12-07-03). This is N+1 inclusive for firmware 150, from one observation. `fq` and `sw` each returned `OK`, with no echo.
+- **D05.** Whether RF stops after the trailing `OK` is NOT DETERMINABLE, because there was no independent observer.
