@@ -104,3 +104,15 @@ Alex ruled both in his question dialog on 2026-12-07, relayed by the coordinator
 - The adapter gains `--off-after-sweep`, which sends `off` once, only after a COMPLETE sweep.
 - It is off by default. That `off` is acknowledged rests on this one observation, and the analyzer's reply proves only that the command was accepted.
 - D05 is unchanged: whether RF stops after `off` is NOT DETERMINABLE without an independent observer, and Alex, unplugging the USB, stays the backstop.
+
+## Offline analyses — design choices, 2026-12-07, branch feat/analysis
+
+- **Scope.** The coordinator's brief relays Alex's "we want to fully utalize this tool". It asks for the host-only analyses the survey rates documented or community-proven (CAPABILITY_SURVEY §5, §10): U04, U01/U03, U02 planning, U05, U06/U08/U09 and U10. They are pure functions over saved records, behind `analyze`. The method, formulas and sources are in docs/ANALYSIS.md.
+- **No sweep from analysis code.** No analysis module imports the sweep path (`serial_adapter`, `kiosk`, `transport`, `transaction`, `supervisor`) or `os`/`subprocess`, and none writes a file. AN07 checks both. A calibration or a baseline is printed, and the operator saves it.
+- **Strict inputs.** Every record is re-parsed by `records.parse_record`. Only COMPLETE, unquarantined sweeps are analysed, up to 1001 points.
+- **Calibration: exact frequencies or refuse.** Error terms exist only at the standards' common grid. A DUT with any uncovered frequency is refused (`FREQUENCY_NOT_COVERED`), never interpolated or extrapolated. Results are CALIBRATED only then. Mixed simulated/real provenance or profiles are refused. Standards are ideal open and short, and an ideal or stated-R load. The reference plane must be named. Corrected |Gamma| > 1 is flagged, not clamped.
+- **No invented thresholds.** The baseline tolerance (`--tol-gamma`) is required, because repeatability is ND-14. The channel pass limit is optional, and without it there is no verdict. The default SWR bandwidth threshold of 2.0 follows [3] of the survey.
+- **U02 is planning only.** The planner prints sweep arguments with no approval flag, because Ruling A covers the bench dummy load and "Antenna use stays out". No batch runner is built. Whether one operator action may run a channel list is open for Alex.
+- **TDR.** Bandpass works on any uniform grid; lowpass needs a harmonic grid (`tdr-plan`). The lowpass DC term is extrapolated and flagged (`DC_EXTRAPOLATED`). The step sum starts in the last 1/8 of the period (negative time), and the stated range shrinks to match. Every TDR output carries "low resolution: ~c*VF/(2*span)".
+- **Synthetic fixtures** (`analyze synth`) are labelled `simulated`, `synthetic`, profile `synthetic`, and carry their model. They are refused when mixed with real sweeps.
+- **Open (NOT DETERMINABLE).** Whether sweeps into open or short standards or a disconnected cable fall within Ruling A's "into a dummy load". Which physical standards exist at the bench. Whether firmware 150 reports an open standard inside the published R/X range.
