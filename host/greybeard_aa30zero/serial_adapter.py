@@ -14,16 +14,31 @@ the profile's baud 8N1, a silent window, `ver`, `fq` and `sw` each needing its
 OK, `frx` once and no further writes, strict parse and count check under
 deadlines, close. It never sweeps on import or startup, and never loops,
 schedules or retries. A refusal or failure is final for that token.
+
+Standing approval (Alex's Ruling A, 2026-12-07, DECISIONS "Rulings A and B")
+is the alternative to the token. `config/local-standing-approval.json`
+(gitignored, created only by the coordinator) must name the ruling and the
+attestation exactly. It is not consumed. A standing run takes a non-blocking
+lock on `config/local-sweep.lock` for the whole run, so two runs never
+overlap; a held lock refuses with BUSY and nothing waits or retries.
+
+Optional post-sweep `off` (Ruling B, BENCH_RECORD BR-2026-12-07-04): off by
+default. When asked for, `off` CRLF is written once, only after the sweep has
+completed with its trailing OK (status COMPLETE), never mid-sweep, and the
+reply is recorded verbatim. That `off` is acknowledged rests on one bench
+observation. An OK to `off` is not evidence that RF stopped:
+`rf_off_verified` is always false.
 """
 
+import fcntl
 import json
 import os
 import re
 import subprocess
 
 from .clock import MonotonicClock
-from .profiles import BENCH_FW150
-from .transaction import FULL_STEPS, Transaction, run_to_end
+from .profiles import BENCH_FW150, COMPLETION_COUNT_THEN_OK
+from .transaction import COMPLETE, FULL_STEPS, Transaction, run_to_end
 from .transport import TransportError
 
 APPROVAL_GATE = "KIOSK_SWEEP"
@@ -37,6 +52,32 @@ _ATTESTATIONS = {
     "operator_at_bench_can_unplug": True,   # RF_PLAN.md:88
 }
 _DATE_RE = re.compile(r"\A\d{4}-\d{2}-\d{2}\Z")
+
+_REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+STANDING_APPROVAL_PATH = os.path.join(_REPO_ROOT, "config", "local-standing-approval.json")
+SWEEP_LOCK_PATH = os.path.join(_REPO_ROOT, "config", "local-sweep.lock")
+
+# Ruling A, recorded verbatim as the option Alex chose (DECISIONS "Rulings A and B").
+STANDING_REQUIRED = {
+    "kind": "standing-approval",
+    "gate": "KIOSK_SWEEP_STANDING",
+    "ruling": "Ruling A",
+    "ruling_option": "Standing: manual, dummy load",
+    "ruling_text": ("Any sweep a person triggers from the kiosk is approved while the "
+                    "analyzer sits on the bench into a dummy load. One sweep per click: "
+                    "no schedule, no loop, no retry. Antenna use stays out."),
+    "ruling_date": "2026-12-07",
+    "approver": "Alex",
+    "relayed_by": "coordinator (ymir)",
+    "attestation": "bench, dummy load, no antenna, no transmitter path",
+}
+_STANDING_KEYS = set(STANDING_REQUIRED) | {"note"}
+
+CMD_OFF = b"off\r\n"
+OFF_QUIET_S = 5.0        # tool limits, as bench_b04_off.py; not device facts
+OFF_MAX_S = 20.0
+OFF_EVIDENCE = ("BENCH_RECORD BR-2026-12-07-04: one observation, firmware 150 replied OK "
+                "to off after a completed frx2. Not independent RF-off evidence.")
 
 
 class Refused(Exception):
@@ -97,6 +138,113 @@ def consume_token(token_path, request):
     except OSError as e:
         raise Refused("APPROVAL_REQUIRED", f"approval token could not be consumed: {e}")
     return used, tok
+
+
+def load_standing(path):
+    """Read and validate the standing-approval file. It is never consumed."""
+    if not os.path.isfile(path):
+        raise Refused("APPROVAL_REQUIRED", f"no standing approval at {path}")
+    try:
+        with open(path, encoding="ascii") as f:
+            doc = json.load(f)
+    except (OSError, ValueError) as e:
+        raise Refused("APPROVAL_REQUIRED", f"standing approval unreadable: {e}")
+    if not isinstance(doc, dict):
+        raise Refused("APPROVAL_REQUIRED", "standing approval is not a JSON object")
+    extra = set(doc) - _STANDING_KEYS
+    if extra:
+        raise Refused("APPROVAL_REQUIRED", f"standing approval has unknown fields {sorted(extra)}")
+    for k, v in STANDING_REQUIRED.items():
+        if doc.get(k) != v:
+            raise Refused("APPROVAL_REQUIRED", f"standing approval field {k!r} does not match")
+    return doc
+
+
+class SweepLock:
+    """Non-blocking exclusive flock; released on close or process exit."""
+
+    def __init__(self, path):
+        self.path = path
+        self._f = None
+
+    def acquire(self):
+        try:
+            self._f = open(self.path, "a")
+        except OSError as e:
+            raise Refused("BUSY", f"sweep lock {self.path} cannot be opened: {e}")
+        try:
+            fcntl.flock(self._f.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            self._f.close()
+            self._f = None
+            raise Refused("BUSY", "another sweep holds the sweep lock; nothing was sent")
+
+    def release(self):
+        if self._f is not None:
+            try:
+                fcntl.flock(self._f.fileno(), fcntl.LOCK_UN)
+            finally:
+                self._f.close()
+                self._f = None
+
+
+def post_sweep_off(transport, clock, result, profile):
+    """Write `off` once after a COMPLETE sweep and record the reply verbatim.
+
+    Never called mid-sweep: it refuses unless the sweep is COMPLETE under a
+    profile whose completion is the trailing OK. No retry, no second write."""
+    rec = {"requested": True, "sent": False, "reply": [], "reply_hex": "",
+           "verdict": None, "end": None, "rf_off_verified": False,
+           "evidence": OFF_EVIDENCE, "not_sent_reason": None}
+    if result.status != COMPLETE or profile.completion != COMPLETION_COUNT_THEN_OK:
+        rec["not_sent_reason"] = (f"sweep status {result.status}: off is sent only after a "
+                                  "COMPLETE sweep with its trailing OK")
+        return rec
+    if not getattr(transport, "is_open", False):
+        rec["not_sent_reason"] = "port not open"
+        return rec
+    try:
+        transport.write(CMD_OFF)
+    except TransportError as e:
+        rec["sent"] = "UNKNOWN"
+        rec["verdict"] = "SESSION_LOST"
+        rec["not_sent_reason"] = str(e)
+        return rec
+    rec["sent"] = True
+    got = bytearray()
+    t_off = clock.now()
+    t_last = t_off
+    while True:
+        try:
+            data = transport.read(4096)
+        except TransportError as e:
+            rec["end"] = f"SESSION_LOST: {e}"
+            break
+        now = clock.now()
+        if data:
+            got.extend(data)
+            t_last = now
+            if len(got) > profile.max_line * 4:
+                rec["end"] = "overflow"
+                break
+        elif now - t_last >= OFF_QUIET_S:
+            rec["end"] = "quiet"
+            break
+        if now - t_off >= OFF_MAX_S:
+            rec["end"] = "max"
+            break
+        if not data:
+            clock.wait(profile.poll_s)
+    raw = bytes(got)
+    rec["reply_hex"] = raw.hex()
+    rec["reply"] = [ln.decode("ascii", "backslashreplace") for ln in raw.splitlines(keepends=True)]
+    if not raw:
+        rec["verdict"] = "SILENCE"
+    elif raw == b"OK\r\n":
+        rec["verdict"] = "OK"
+    else:
+        rec["verdict"] = "OTHER"
+    return rec
 
 
 def default_pre_open_checks(port):
@@ -190,9 +338,11 @@ class PySerialTransport:
                 self._event("close")
 
 
-def execute_sweep(transport, clock, profile, request, *, simulated, sweep_id):
-    """Open, run one FULL transaction, close. Shared by the real path and the
-    simulated path; no retry on any outcome."""
+def execute_sweep(transport, clock, profile, request, *, simulated, sweep_id,
+                  off_after_sweep=False):
+    """Open, run one FULL transaction, optionally send `off` once after a
+    COMPLETE sweep, close. Shared by the real path and the simulated path; no
+    retry on any outcome."""
     try:
         transport.open()
     except TransportError as e:
@@ -200,23 +350,38 @@ def execute_sweep(transport, clock, profile, request, *, simulated, sweep_id):
                          steps=FULL_STEPS, request=request, sweep_id=sweep_id,
                          simulated=simulated)
         tx.cancel("SESSION_LOST", str(e))
+        if off_after_sweep:
+            tx.result.post_sweep_off = post_sweep_off(transport, clock, tx.result, profile)
         return tx.result
     try:
         tx = Transaction(transport=transport, clock=clock, profile=profile,
                          steps=FULL_STEPS, request=request, sweep_id=sweep_id,
                          simulated=simulated)
-        return run_to_end(tx)
+        result = run_to_end(tx)
+        if off_after_sweep:
+            result.post_sweep_off = post_sweep_off(transport, clock, result, profile)
+        return result
     finally:
         transport.close()
 
 
 class SerialSweepAdapter:
-    """One instance runs at most one sweep. A second call is refused."""
+    """One instance runs at most one sweep. A second call is refused.
+
+    Approval is either `approval_path` (per-run token, consumed) or
+    `standing_path` (Ruling A standing file, not consumed, with the sweep lock),
+    never both."""
 
     def __init__(self, port, approval_path, *, profile=BENCH_FW150,
-                 transport_factory=None, clock=None, pre_open_checks=default_pre_open_checks):
+                 transport_factory=None, clock=None, pre_open_checks=default_pre_open_checks,
+                 standing_path=None, lock_path=SWEEP_LOCK_PATH, off_after_sweep=False):
         self.port = port
         self.approval_path = approval_path
+        self.standing_path = standing_path
+        self.lock_path = lock_path
+        self.off_after_sweep = bool(off_after_sweep)
+        self.approval_basis = {"kind": "standing" if standing_path else "per-run-token",
+                               "accepted": False}
         self.profile = profile
         self.transport_factory = transport_factory or (lambda p, b: PySerialTransport(p, b))
         self.clock = clock or MonotonicClock()
@@ -233,12 +398,46 @@ class SerialSweepAdapter:
             raise Refused("UNKNOWN_PROFILE", "real sweeps need a known profile with a baud")
         if not isinstance(self.port, str) or not _PORT_RE.match(self.port):
             raise Refused("BAD_RANGE", "port must be an explicit /dev/ttyACMn or /dev/serial/by-id path")
-        load_token(self.approval_path, request)           # refuse early, not consumed
+        if self.standing_path is not None:
+            if self.approval_path is not None:
+                raise Refused("APPROVAL_REQUIRED", "give a per-run token or the standing "
+                              "approval, not both")
+            return self._run_standing(request, sweep_id)
+        tok = load_token(self.approval_path, request)     # refuse early, not consumed
         self.checks = list(self.pre_open_checks(self.port))
         failed = [c for c in self.checks if not c[1]]
         if failed:
             raise Refused("PRE_OPEN_CHECK", "; ".join(f"{n}: {d}" for n, _, d in failed))
-        consume_token(self.approval_path, request)        # consumed before the open
+        used, _ = consume_token(self.approval_path, request)   # consumed before the open
+        self.approval_basis = {"kind": "per-run-token", "accepted": True,
+                               "gate": tok["gate"], "approver": tok["approver"],
+                               "date": tok["date"], "attestations": tok["attestations"],
+                               "consumed_to": used}
         self.transport = self.transport_factory(self.port, self.profile.baud)
         return execute_sweep(self.transport, self.clock, self.profile, request,
-                             simulated=False, sweep_id=sweep_id)
+                             simulated=False, sweep_id=sweep_id,
+                             off_after_sweep=self.off_after_sweep)
+
+    def _run_standing(self, request, sweep_id):
+        doc = load_standing(self.standing_path)
+        lock = SweepLock(self.lock_path)
+        lock.acquire()
+        try:
+            self.checks = list(self.pre_open_checks(self.port))
+            failed = [c for c in self.checks if not c[1]]
+            if failed:
+                raise Refused("PRE_OPEN_CHECK", "; ".join(f"{n}: {d}" for n, _, d in failed))
+            self.approval_basis = {"kind": "standing", "accepted": True,
+                                   "ruling": doc["ruling"],
+                                   "ruling_option": doc["ruling_option"],
+                                   "ruling_date": doc["ruling_date"],
+                                   "approver": doc["approver"],
+                                   "relayed_by": doc["relayed_by"],
+                                   "attestation": doc["attestation"],
+                                   "file": self.standing_path, "lock": self.lock_path}
+            self.transport = self.transport_factory(self.port, self.profile.baud)
+            return execute_sweep(self.transport, self.clock, self.profile, request,
+                                 simulated=False, sweep_id=sweep_id,
+                                 off_after_sweep=self.off_after_sweep)
+        finally:
+            lock.release()

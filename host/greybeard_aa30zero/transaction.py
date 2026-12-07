@@ -100,6 +100,7 @@ class TransactionResult:
     profile_id: str
     request: object = None
     unparsed_tail: list = field(default_factory=list)
+    post_sweep_off: object = None     # set only by serial_adapter.post_sweep_off()
 
     @property
     def quarantined(self):

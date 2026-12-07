@@ -2,7 +2,10 @@
 
 `--simulate` runs the shared sweep path against MockTransport and a synthetic
 analyzer on a fake clock. Without it, the sweep goes through
-SerialSweepAdapter, which needs an explicit port and a per-run approval token.
+SerialSweepAdapter, which needs an explicit port and either a per-run approval
+token or the standing approval (Ruling A). Every output carries
+`approval_basis`. `off_after_sweep` (default off) sends `off` once after a
+COMPLETE sweep (Ruling B; BENCH_RECORD BR-2026-12-07-04).
 """
 
 import datetime
@@ -13,7 +16,8 @@ from .clock import FakeClock
 from .export import UNCALIBRATED, metadata, record_rows, to_csv
 from .profiles import BENCH_FW150, COMPLETION_COUNT_THEN_OK, get_profile
 from .request import RequestError, validate_request
-from .serial_adapter import Refused, SerialSweepAdapter, execute_sweep
+from .serial_adapter import (STANDING_APPROVAL_PATH, SWEEP_LOCK_PATH, Refused,
+                             SerialSweepAdapter, execute_sweep)
 from .transaction import RF_NOTICE
 from .transport import MockTransport
 
@@ -22,20 +26,25 @@ EXIT_COMPLETE, EXIT_REFUSED, EXIT_USAGE, EXIT_BAD_DATA = 0, 1, 2, 4
 NOT_SENT_NOTICE = ("frx was not sent by this run. RF state is still UNKNOWN while the "
                    "analyzer is powered (BENCH_RECORD.md:152).")
 
+SIMULATION_BASIS = {"kind": "simulation", "accepted": True,
+                    "detail": "mock transport only: no port, no RF, no approval needed"}
+
 
 def simulated_transport(profile, load_name, clock):
+    off_ok = profile.profile_id == BENCH_FW150.profile_id     # BR-2026-12-07-04
     if load_name == "b03-replay":
         dev = b03_replay_analyzer(ver=profile.expected_ver, count_mode=profile.count_mode,
-                                  trailing_ok=profile.completion == COMPLETION_COUNT_THEN_OK)
+                                  trailing_ok=profile.completion == COMPLETION_COUNT_THEN_OK,
+                                  off_ok=off_ok)
     else:
         dev = SyntheticAnalyzer(ver=profile.expected_ver, count_mode=profile.count_mode,
                                 trailing_ok=profile.completion == COMPLETION_COUNT_THEN_OK,
-                                load=LOADS[load_name])
+                                load=LOADS[load_name], off_ok=off_ok)
     return MockTransport(clock, dev)
 
 
-def build_output(result, profile, request, *, simulated, trace, calibration=UNCALIBRATED,
-                 include_csv=False, utc_time=None):
+def build_output(result, profile, request, *, simulated, trace, approval_basis,
+                 calibration=UNCALIBRATED, include_csv=False, utc_time=None):
     z0 = request.reference_ohm
     meta = metadata(result, z0, profile, session_id=None, calibration=calibration,
                     utc_time=utc_time)
@@ -49,6 +58,8 @@ def build_output(result, profile, request, *, simulated, trace, calibration=UNCA
         "frx_sent": result.frx_sent,
         "rf_state": "UNKNOWN",
         "notice": RF_NOTICE if result.frx_sent else NOT_SENT_NOTICE,
+        "approval_basis": approval_basis,
+        "post_sweep_off": result.post_sweep_off,
         "request": request.as_dict(),
         "profile": profile.summary(),
         "validity": {
@@ -74,12 +85,15 @@ def build_output(result, profile, request, *, simulated, trace, calibration=UNCA
     return out
 
 
-def refused_output(reason, detail, *, simulated, request=None, profile=None, checks=None):
+def refused_output(reason, detail, *, simulated, approval_basis, request=None, profile=None,
+                   checks=None):
     return {
         "schema": f"greybeard-aa30zero/kiosk-sweep/{SCHEMA_VERSION}",
         "ok": False, "status": "REFUSED", "reason": reason, "detail": detail,
         "simulated": simulated, "frx_sent": False, "rf_state": "UNKNOWN",
         "notice": NOT_SENT_NOTICE,
+        "approval_basis": approval_basis,
+        "post_sweep_off": None,
         "request": request.as_dict() if request else None,
         "profile": profile.summary() if profile else None,
         "pre_open_checks": [{"name": n, "ok": ok, "detail": d} for n, ok, d in (checks or [])],
@@ -96,36 +110,46 @@ def exit_code(out):
 
 
 def kiosk_sweep(*, center_hz, span_hz, points_arg, reference_ohm=50.0, simulate=False,
-                profile_id=None, load="50", port=None, approval=None,
+                profile_id=None, load="50", port=None, approval=None, standing=False,
+                standing_path=None, lock_path=None, off_after_sweep=False,
                 include_csv=False, transport_factory=None, pre_open_checks=None,
                 clock=None):
-    """Returns the output dict. Never raises for an operational refusal."""
+    """Returns the output dict. Never raises for an operational refusal.
+
+    `standing=True` uses the standing approval at `standing_path` (default
+    config/local-standing-approval.json) instead of a per-run token."""
+    if simulate:
+        basis = dict(SIMULATION_BASIS)
+    else:
+        basis = {"kind": "standing" if standing else "per-run-token", "accepted": False}
     if simulate:
         profile = get_profile(profile_id or BENCH_FW150.profile_id)
     else:
         if profile_id not in (None, BENCH_FW150.profile_id):
             return refused_output("UNKNOWN_PROFILE",
-                                  "real sweeps use the bench profile only", simulated=False)
+                                  "real sweeps use the bench profile only", simulated=False,
+                                  approval_basis=basis)
         profile = BENCH_FW150
     try:
         request = validate_request(center_hz, span_hz, points_arg, reference_ohm, profile)
     except RequestError as e:
-        return refused_output(e.reason, e.detail, simulated=simulate, profile=profile)
+        return refused_output(e.reason, e.detail, simulated=simulate, profile=profile,
+                              approval_basis=basis)
     if simulate:
         if load not in LOADS:
             return refused_output("BAD_RANGE", f"unknown load {load!r}", simulated=True,
-                                  request=request, profile=profile)
+                                  request=request, profile=profile, approval_basis=basis)
         if load == "b03-replay" and (center_hz, span_hz, points_arg) != (
                 B03_REQUEST["center_hz"], B03_REQUEST["span_hz"], B03_REQUEST["points_arg"]):
             return refused_output("BAD_RANGE", "b03-replay holds only the B03 stimulus "
                                   "(14500000, 1000000, 2)", simulated=True,
-                                  request=request, profile=profile)
+                                  request=request, profile=profile, approval_basis=basis)
         clk = clock or FakeClock()
         transport = simulated_transport(profile, load, clk)
         result = execute_sweep(transport, clk, profile, request, simulated=True,
-                               sweep_id="sim-1")
+                               sweep_id="sim-1", off_after_sweep=off_after_sweep)
         return build_output(result, profile, request, simulated=True, trace=transport.trace,
-                            include_csv=include_csv)
+                            approval_basis=basis, include_csv=include_csv)
     kw = {}
     if transport_factory is not None:
         kw["transport_factory"] = transport_factory
@@ -133,12 +157,18 @@ def kiosk_sweep(*, center_hz, span_hz, points_arg, reference_ohm=50.0, simulate=
         kw["pre_open_checks"] = pre_open_checks
     if clock is not None:
         kw["clock"] = clock
-    adapter = SerialSweepAdapter(port, approval, profile=profile, **kw)
+    if standing:
+        kw["standing_path"] = standing_path or STANDING_APPROVAL_PATH
+        kw["lock_path"] = lock_path or SWEEP_LOCK_PATH
+    adapter = SerialSweepAdapter(port, approval, profile=profile,
+                                 off_after_sweep=off_after_sweep, **kw)
     try:
         result = adapter.run_once(request)
     except Refused as e:
         return refused_output(e.reason, e.detail, simulated=False, request=request,
-                              profile=profile, checks=adapter.checks)
+                              profile=profile, checks=adapter.checks,
+                              approval_basis=adapter.approval_basis)
     utc = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
     return build_output(result, profile, request, simulated=False,
-                        trace=adapter.transport.trace, include_csv=include_csv, utc_time=utc)
+                        trace=adapter.transport.trace, approval_basis=adapter.approval_basis,
+                        include_csv=include_csv, utc_time=utc)

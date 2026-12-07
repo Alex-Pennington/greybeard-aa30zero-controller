@@ -1,0 +1,11 @@
+{
+  "kind": "standing-approval",
+  "gate": "KIOSK_SWEEP_STANDING",
+  "ruling": "Ruling A",
+  "ruling_option": "Standing: manual, dummy load",
+  "ruling_text": "Any sweep a person triggers from the kiosk is approved while the analyzer sits on the bench into a dummy load. One sweep per click: no schedule, no loop, no retry. Antenna use stays out.",
+  "ruling_date": "2026-12-07",
+  "approver": "Alex",
+  "relayed_by": "coordinator (ymir)",
+  "attestation": "bench, dummy load, no antenna, no transmitter path"
+}

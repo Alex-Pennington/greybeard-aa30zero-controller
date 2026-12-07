@@ -61,7 +61,7 @@ class SyntheticAnalyzer:
                  trailing_ok=False, load=None, ack_delay_s=0.02,
                  first_record_delay_s=0.08, record_interval_s=0.05,
                  record_times_s=None, reply_override=None, frx_hook=None,
-                 open_noise=None, open_noise_delay_s=0.1):
+                 open_noise=None, open_noise_delay_s=0.1, off_ok=False):
         self.ver = ver
         self.count_mode = count_mode
         self.trailing_ok = trailing_ok
@@ -74,6 +74,11 @@ class SyntheticAnalyzer:
         self.frx_hook = frx_hook
         self.open_noise = open_noise
         self.open_noise_delay_s = open_noise_delay_s
+        # `off` -> OK only when asked: observed once on firmware 150
+        # (BENCH_RECORD BR-2026-12-07-04). Otherwise no reply, as for any
+        # command this fixture does not model.
+        self.off_ok = off_ok
+        self.off_count = 0
         self.center_hz = None
         self.span_hz = None
         self.frx_count = 0
@@ -118,6 +123,9 @@ class SyntheticAnalyzer:
         if m:
             self.frx_count += 1
             return self._sweep(int(m.group(1)), now)
+        if low == "off":
+            self.off_count += 1
+            return self._ack(now, "OK") if self.off_ok else []
         return []
 
     def sweep_lines(self, n):
