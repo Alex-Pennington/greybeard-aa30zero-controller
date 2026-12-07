@@ -2,8 +2,12 @@
 AA-13, AA-14, AA-19).
 
 DISARMED (default) -> configure -> IDENTIFY (silent window + ver, no RF)
--> CONFIGURE -> READY. READY -> measure (explicit, gated) -> MEASURING
-(fq, sw, frx) -> COMPLETE. cancel during MEASURING -> STOPPING. Any failure
+-> CONFIGURE -> READY only if the independent safety observation is valid
+at that moment (READY is "profile and safe fixture valid"); otherwise it stays
+in CONFIGURE, measure refuses with the safety reason, and only an explicit
+configure can reach READY later. A safety loss while READY latches FAULT
+(AA-08), checked first on every operation and poll. READY -> measure
+(explicit, gated) -> MEASURING (fq, sw, frx) -> COMPLETE. cancel during MEASURING -> STOPPING. Any failure
 -> FAULT (latched). acknowledge from FAULT/STOPPING/COMPLETE -> DISARMED,
 never READY. Nothing starts on its own: no op is issued by the supervisor.
 
@@ -41,6 +45,7 @@ class Supervisor:
         self.state = DISARMED
         self.fault_reason = None
         self.fault_detail = None
+        self.ready_denied = None   # safety reason that held the last identify in CONFIGURE
         self.settings = None
         self.identified = False
         self.context_generation = 0
@@ -72,6 +77,14 @@ class Supervisor:
     def _alive(self, now):
         return now - self.last_liveness <= self.heartbeat_timeout_s
 
+    def _reconcile(self, now=None):
+        """Fault/inhibit first: READY holds only while the fixture is safe."""
+        if self.state != READY:
+            return
+        ok, why = self._safety(self.clock.now() if now is None else now)
+        if not ok:
+            self._fault(why, "safety observation lost while READY")
+
     def measurement_permission(self):
         now = self.clock.now()
         return (self.state == READY and self.identified and self.profile.known()
@@ -89,6 +102,7 @@ class Supervisor:
 
     # -- operations ----------------------------------------------------------
     def hello(self):
+        self._reconcile()
         return self._reply(True, profile_id=self.profile.profile_id,
                            profile_known=self.profile.known(),
                            capabilities=["status", "heartbeat", "configure", "measure",
@@ -96,6 +110,7 @@ class Supervisor:
                            simulation=self.simulated)
 
     def status(self):
+        self._reconcile()
         now = self.clock.now()
         obs = self.safety.observe(now)
         ok, why = evaluate(obs, now, self.observation_max_age_s)
@@ -125,13 +140,15 @@ class Supervisor:
         )
 
     def heartbeat(self):
+        self._reconcile()
         self.last_liveness = self.clock.now()
         return self._reply(True)
 
     def configure(self, center_hz, span_hz, points_arg, reference_ohm):
+        self._reconcile()
         if self.state == FAULT:
             return self._reply(False, "FAULT_LATCHED")
-        if self.state not in (DISARMED, READY, COMPLETE):
+        if self.state not in (DISARMED, CONFIGURE, READY, COMPLETE):
             return self._reply(False, "BAD_STATE")
         if not self.profile.known():
             return self._reply(False, "UNKNOWN_PROFILE")
@@ -142,6 +159,7 @@ class Supervisor:
         self.last_liveness = self.clock.now()
         self.settings = req
         self.identified = False
+        self.ready_denied = None
         try:
             self._ensure_open()
         except TransportError as e:
@@ -155,8 +173,12 @@ class Supervisor:
 
     def measure(self):
         now = self.clock.now()
+        self._reconcile(now)
         if self.state == FAULT:
             return self._reply(False, "FAULT_LATCHED")
+        if self.state == CONFIGURE:
+            ok, why = self._safety(now)
+            return self._reply(False, why if not ok else "BAD_STATE")
         if self.state != READY or not self.identified:
             return self._reply(False, "BAD_STATE")
         ok, why = self._safety(now)
@@ -176,6 +198,7 @@ class Supervisor:
         return self._reply(True, sweep_id=sweep_id)
 
     def cancel(self):
+        self._reconcile()
         if self.state == MEASURING:
             self.tx.cancel("CANCELLED", "cancelled by operator; RF state unknown")
             self.last_result = self._end_tx(self.tx.result)
@@ -193,6 +216,7 @@ class Supervisor:
         return self._reply(False, "BAD_STATE")
 
     def acknowledge(self):
+        self._reconcile()
         if self.state in (FAULT, STOPPING, COMPLETE):
             self.state = DISARMED
             self.fault_reason = None
@@ -203,6 +227,7 @@ class Supervisor:
         return self._reply(False, "BAD_STATE")
 
     def export(self):
+        self._reconcile()
         res = self.last_result
         if res is None or self.tx is not None:
             return self._reply(False, "BAD_STATE", detail="no finished sweep to export")
@@ -232,8 +257,9 @@ class Supervisor:
     def poll(self):
         """One scheduling step. Returns True while a transaction is active."""
         now = self.clock.now()
+        self._reconcile(now)                       # fault/inhibit first
         if self.state == MEASURING:
-            ok, why = self._safety(now)            # fault/inhibit first
+            ok, why = self._safety(now)
             if not ok:
                 self.tx.cancel(why, "safety observation lost during sweep")
                 self.last_result = self._end_tx(self.tx.result)
@@ -256,8 +282,13 @@ class Supervisor:
                 self.state = CONFIGURE
                 self.context_generation += 1
                 self.identified = True
-                self.state = READY
-                self._log("ready")
+                ok, why = self._safety(self.clock.now())
+                if ok:
+                    self.state = READY
+                    self._log("ready")
+                else:
+                    self.ready_denied = why     # READY needs the safe fixture
+                    self._log(f"not_ready:{why}")
             else:
                 self._fault(res.reason, res.detail)
         elif self.state == MEASURING:
@@ -283,7 +314,7 @@ class Supervisor:
         if data:
             # Unsolicited bytes are never attributed to any sweep.
             self.unsolicited_bytes += len(data)
-            if self.state in (READY, COMPLETE):
+            if self.state in (CONFIGURE, READY, COMPLETE):
                 self._fault("REPLAY", f"{len(data)} unsolicited bytes while idle")
 
     def run_until_idle(self, max_steps=1_000_000):

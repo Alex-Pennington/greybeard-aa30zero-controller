@@ -26,6 +26,7 @@ class AdapterTests(unittest.TestCase):
         self._tmp = local_tmpdir()
         self.dir = self._tmp.name
         self.path = os.path.join(self.dir, "approval.json")
+        self.lock = os.path.join(self.dir, "local-sweep.lock")
         self.req = validate_request(14_500_000, 1_000_000, 2, 50.0, BENCH_FW150)
         self.clock = FakeClock()
         self.dev = analyzer_for(BENCH_FW150)
@@ -53,7 +54,8 @@ class AdapterTests(unittest.TestCase):
     def adapter(self, checks=None, path="default"):
         return sa.SerialSweepAdapter(PORT, self.path if path == "default" else path,
                                      transport_factory=self.factory, clock=self.clock,
-                                     pre_open_checks=checks or self.checks_ok)
+                                     pre_open_checks=checks or self.checks_ok,
+                                     lock_path=self.lock)
 
     def test_module_import_does_not_import_pyserial(self):
         self.assertNotIn("serial", sys.modules)
@@ -94,7 +96,8 @@ class AdapterTests(unittest.TestCase):
         self.write_token(token())
         for port in ("", "COM3", "/dev/ttyS0", "/dev/../dev/ttyACM0", "auto", None):
             a = sa.SerialSweepAdapter(port, self.path, transport_factory=self.factory,
-                                      clock=self.clock, pre_open_checks=self.checks_ok)
+                                      clock=self.clock, pre_open_checks=self.checks_ok,
+                                      lock_path=self.lock)
             with self.assertRaises(sa.Refused):
                 a.run_once(self.req)
         self.assertEqual(self.made, [])
@@ -166,7 +169,7 @@ class AdapterTests(unittest.TestCase):
             self.made.append(tr)
             return tr
         a = sa.SerialSweepAdapter(PORT, self.path, transport_factory=factory, clock=self.clock,
-                                  pre_open_checks=self.checks_ok)
+                                  pre_open_checks=self.checks_ok, lock_path=self.lock)
         res = a.run_once(self.req)
         self.assertEqual((res.status, res.reason), ("NOT_RUN", "SESSION_LOST"))
 

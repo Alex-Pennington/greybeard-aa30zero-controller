@@ -11,11 +11,12 @@ only, with one exception: `serial_adapter.py` imports pyserial, and only inside
   BR-2026-12-07-05). The per-run token path has not run against the device.
 - **Run from:** `host/`, as `python3 -m greybeard_aa30zero <command>`, or from anywhere with
   `PYTHONPATH=<repo>/host`. The standing-approval file and the sweep lock are found relative to
-  the package, not to the working directory (`serial_adapter.py:56-58`).
+  the package, not to the working directory (`serial_adapter.py:61-63`).
 
 | Module | Role |
 |---|---|
 | clock, transport | FakeClock, MonotonicClock, MockTransport (scripted bytes at fake times) |
+| allowlist | the write-boundary command allow-list every transport write passes first |
 | analyzer | synthetic AA-30.ZERO, loads, B03 replay fixture |
 | decoder, records | strict CRLF ASCII lines; strict `MHz,R,X` record parse |
 | profiles | `sim-n`, `sim-n-plus-1`, `aa30zero-fw150-bench`, `unknown` |
@@ -63,7 +64,7 @@ written. The real-run lines are the BR-2026-12-07-05 command and the refusal pat
 A run without `--simulate` uses the `aa30zero-fw150-bench` profile at 38400 8N1. It stops before
 opening the port unless all of these pass, in order:
 
-1. **The port path** matches `/dev/ttyACMn` or `/dev/serial/by-id/...` (`serial_adapter.py:46`).
+1. **The port path** matches `/dev/ttyACMn` or `/dev/serial/by-id/...` (`serial_adapter.py:51`).
 2. **The approval** is present and valid:
    - **Per-run token.** A JSON file that must match the request exactly:
      ```json
@@ -77,13 +78,19 @@ opening the port unless all of these pass, in order:
    - **Standing approval (Alex's Ruling A).** `config/local-standing-approval.json` must equal
      `config/standing-approval.example.json` field for field. An optional `note` is allowed. The
      file is gitignored, and only the coordinator creates it (DECISIONS "Rulings A and B"). It is
-     not consumed. The run takes a non-blocking exclusive `flock` on `config/local-sweep.lock`
-     from before the pre-open checks to after the close. If the lock is held, the run is refused
-     with `BUSY` and nothing is sent. Nothing waits or retries.
-3. **Pre-open checks** (read-only, `serial_adapter.py:250`): the device's USB ID is `2341:0043`,
+     not consumed.
+3. **The sweep lock** (both paths): the run takes a non-blocking exclusive `flock` on
+   `config/local-sweep.lock` from before the pre-open checks to after the close. If the lock is
+   held, the run is refused with `BUSY`, nothing is sent and a token is not consumed. Nothing
+   waits or retries (`serial_adapter.py:413-430`, `:434-454`).
+4. **Pre-open checks** (read-only, `serial_adapter.py:255`): the device's USB ID is `2341:0043`,
    and `fuser PORT` reports no holder.
-4. **Token consumption** (token path only): the token is renamed to `TOKEN.json.used`. From here
+5. **Token consumption** (token path only): the token is renamed to `TOKEN.json.used`. From here
    a failure is final for that token.
+
+Every byte written after the open also passes the command allow-list (`allowlist.py:18-35`):
+only `ver`, `off`, `fq<digits>`, `sw<digits>` and `frx<digits>`, each CRLF-terminated. Anything
+else raises `CommandRefused` before it reaches the port.
 
 `--simulate` together with `--port`, `--approval` or `--standing` is a usage error. So is giving
 both `--approval` and `--standing`, or giving neither `--simulate` nor `--port`.
@@ -127,7 +134,7 @@ One JSON object on stdout, with sorted keys and no NaN or Infinity (`export.py:1
 | `frx_sent` | whether `frx` may have reached the wire |
 | `rf_state` | always `"UNKNOWN"` |
 | `notice` | after `frx`: "RF state UNKNOWN after frx: ... Remove the analyzer's power (unplug the Uno USB) to stop RF." Otherwise a notice that `frx` was not sent and RF state is still UNKNOWN while the analyzer is powered |
-| `approval_basis` | on every output, refusals included. `kind` (`simulation`, `per-run-token` or `standing`) and `accepted`. An accepted token adds `gate`, `approver`, `date`, `attestations` and `consumed_to`. An accepted standing approval adds `ruling`, `ruling_option`, `ruling_date`, `approver`, `relayed_by`, `attestation`, `file` and `lock` |
+| `approval_basis` | on every output, refusals included. `kind` (`simulation`, `per-run-token` or `standing`) and `accepted`. An accepted token adds `gate`, `approver`, `date`, `attestations`, `consumed_to` and `lock`. An accepted standing approval adds `ruling`, `ruling_option`, `ruling_date`, `approver`, `relayed_by`, `attestation`, `file` and `lock` |
 | `post_sweep_off` | `null` without `--off-after-sweep`. Otherwise `requested`, `sent` (true, false or `"UNKNOWN"`), `reply` (verbatim lines), `reply_hex`, `verdict` (`OK`, `SILENCE`, `OTHER` or `SESSION_LOST`), `end` (`quiet`, `max`, `overflow` or a session-lost message), `not_sent_reason`, `evidence`, and `rf_off_verified`, which is always false |
 | `request` | `center_hz`, `span_hz`, `points_arg`, `reference_ohm`, `start_hz`, `end_hz` |
 | `profile` | the profile in full, including `hardware_verified: false` and its `evidence` |
@@ -177,7 +184,9 @@ python3 -m greybeard_aa30zero jsonl [--profile ID] [--load L] [--scenario safe-b
 This serves [PROTOCOL](../docs/PROTOCOL.md) v1 on stdin/stdout against the simulator only. No
 option reaches a serial port. Defaults: `--profile sim-n-plus-1`, `--load 50`,
 `--scenario safe-bench`, `--boot-id sim-boot-1`. `unsafe` makes every mock safety observation
-UNKNOWN, so `measure` is denied with `INTERLOCK_OPEN`. A `configure` or `measure` request runs its
+UNKNOWN. READY needs a valid safety observation, so `configure` then answers `ok:false` with state
+`CONFIGURE` and reason `INTERLOCK_OPEN`, and `measure` is denied with `INTERLOCK_OPEN`. A safety
+loss while READY latches `FAULT` (DECISIONS "READY requires the safe fixture"). A `configure` or `measure` request runs its
 simulated transaction to the end before the response is written.
 
 Example (verified):

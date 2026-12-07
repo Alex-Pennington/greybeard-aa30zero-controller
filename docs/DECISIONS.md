@@ -119,3 +119,20 @@ Alex ruled both in his question dialog on 2026-12-07, relayed by the coordinator
 - **Reading.** Ruling A approves standing kiosk sweeps on the bench into the dummy load. For that scope only, it stands in for the independent safety evidence that AGENTS.md:6 ("No physical connection or active test without separate owner approval and independent safety review") and SPECIFICATION AA-07 ("independently observed safe isolated route, transmitter inhibit and no external RF before ... sweep permission") require. This is the same way the "B03 override" above stood in for them for the single B03 sweep.
 - **Evidence basis.** The attestation in the standing file, "bench, dummy load, no antenna, no transmitter path", is the evidence basis. Nothing in software verifies it. The kiosk's real `sweep` path reads no route, inhibit or RF observation (host/README.md; `host/greybeard_aa30zero/serial_adapter.py`).
 - **Limits, from the option text.** Antenna use stays out. There is one sweep per click, with no schedule, loop or retry. The reading does not address per-run token sweeps. AGENTS.md and SPECIFICATION.md are unchanged.
+
+## READY requires the safe fixture — 2026-12-07
+
+- **Defect.** The supervisor entered READY as soon as `ver` was identified, whatever the safety observation said. `jsonl --scenario unsafe` therefore reported READY, and only `measure` refused.
+- **Spec text.** SPECIFICATION.md, Model: "READY (profile and safe fixture valid; no sweep yet)". AA-08: "Any stale/invalid interlock ... latches fault". AA-19: "No auto rearm ... explicit safe acknowledgement only". The spec does not say what state holds an identified session whose fixture is unsafe, or what happens when the fixture becomes unsafe in READY.
+- **Reading taken, the stricter one:**
+  - Identification promotes to READY only if the independent safety observation is valid at that moment. Otherwise the supervisor stays in CONFIGURE, and `measure` refuses with the safety reason (`INTERLOCK_OPEN`, `ROUTE_UNKNOWN` or `RF_UNKNOWN`). The jsonl `configure` reply is `ok:false` with that reason.
+  - Nothing promotes CONFIGURE to READY on its own, even when the observation turns safe. Only an explicit `configure`, which re-identifies, can reach READY.
+  - A safety loss while READY latches FAULT with the safety reason (AA-08). The check runs first on every operation, `status` included, and on every poll (event order: fault/inhibit first). Only `acknowledge` leaves FAULT, to DISARMED.
+  - An unsafe observation in DISARMED or CONFIGURE is not a fault. Neither state permits a sweep, and the boot default is UNKNOWN.
+- **Tests.** `tests/test_ready_requires_safety.py`.
+
+## Sweep lock on every real run — 2026-12-07
+
+- **Defect.** Only standing runs (Ruling A) took `config/local-sweep.lock`. A per-run-token run took none, so it could overlap a standing run or another token run.
+- **Change.** Every real sweep takes the same non-blocking lock for the whole run, and a held lock refuses with `BUSY`. Nothing waits, retries or loops. A token run validates its token first and then takes the lock, before the pre-open checks and before it consumes the token, so `BUSY` never burns a token. `approval_basis.lock` names the lock on both paths.
+- **Tests.** `tests/test_sweep_lock_all_runs.py`. The existing token-path tests now pass a lock under `<worktree>/.tmp`, so the suite never creates `config/local-sweep.lock`.

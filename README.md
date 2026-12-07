@@ -56,15 +56,19 @@ Gates B05 to B07 (calibration, shared antenna, integration) are NOT RUN
   Software cannot check this condition (AGENTS.md:6).
 - **One sweep per request.** A run sends `frx` once and never writes after it. It never sweeps at
   startup, and never loops, schedules or retries (`host/greybeard_aa30zero/transaction.py:155-163`,
-  `serial_adapter.py:1-31`). Standing runs take an exclusive lock, so two runs cannot overlap;
-  a held lock gives `BUSY` (DECISIONS "Rulings A and B").
+  `serial_adapter.py:1-35`). Every real run, per-run token or standing, takes the same exclusive
+  lock, so two runs cannot overlap; a held lock gives `BUSY` and leaves a token unused (DECISIONS
+  "Sweep lock on every real run").
 - **No `BOOTLOADER`, no `FLASH*` commands.** `BOOTLOADER` switches the analyzer into a 115200-baud
   loader that the 38400 bridge cannot talk to. `FLASHE`, `FLASHW` and `FLASHS` change stored state
   or reset the analyzer (CAPABILITY_SURVEY §3.5, §7.3). The tool cannot send any of them. It has
   no free-text command path, and the only bytes it ever writes are `ver`, then `fq<int>`,
   `sw<int>` and `frx<int>` built from validated integers, and optionally `off`
-  (`transaction.py:198-207`, `request.py:51-54`, `serial_adapter.py:76`). There is no explicit
-  deny-list in the code. The refusal comes from that closed set of writes.
+  (`transaction.py:198-207`, `request.py:51-54`, `serial_adapter.py:81`). As a second layer, every
+  write to any transport, mock or real, first passes an allow-list. It accepts only `ver\r\n`,
+  `off\r\n`, `fq<digits>\r\n`, `sw<digits>\r\n` and `frx<digits>\r\n` (lower-case ASCII, 1 to 9
+  digits, at most 16 bytes, one command per write). Anything else raises before a byte goes out
+  (`allowlist.py:18-35`, `transport.py:92`, `serial_adapter.py:326`).
 - **Never update the analyzer firmware through the Uno.** The vendor says "Don't use Arduino"
   (CAPABILITY_SURVEY §4.4, [4]). The analyzer stays on its installed firmware
   ([firmware/README](firmware/README.md)).
