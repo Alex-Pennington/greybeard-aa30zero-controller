@@ -14,10 +14,11 @@ python3 -m unittest discover -s tests -v
 ```
 
 The expected summary is `Ran 166 tests` / `OK`, exit 0 (VERIFICATION.md, "Standing approval and
-post-sweep `off`"). One file at a time:
+post-sweep `off`"). To run one file, keep `discover`, because the tests import
+`tests/support.py` as a top-level module:
 
 ```sh
-python3 -m unittest tests.test_t08_profiles_n_n1 -v
+python3 -m unittest discover -s tests -p test_t08_profiles_n_n1.py -v
 ```
 
 Some suites print bench-tool lines such as `gate one_device: ok (fake)` or `refusing: ...` to
