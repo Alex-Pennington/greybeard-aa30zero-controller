@@ -56,6 +56,15 @@ class AN01Exact(unittest.TestCase):
         with self.assertRaises(AnalysisError):              # load defined as the open
             cal.solve_terms([0.9 + 0j, -0.8 + 0j, 0.1 + 0j], (1 + 0j, -1 + 0j, 1 + 0j))
 
+    def test_identical_readings_singular(self):
+        # every standard reads the same (lead disconnected): the 3x3 system is singular
+        g = 0.3 + 0.2j
+        for gm in ([g, g, g], [g, g * (1 + 1e-13), g * (1 - 1e-13)]):
+            with self.assertRaises(AnalysisError) as cm:
+                cal.solve_terms(gm, (1 + 0j, -1 + 0j, 0j))
+            self.assertEqual(cm.exception.reason, "SINGULAR_CALIBRATION")
+            self.assertIn("do not determine", cm.exception.detail)
+
     def test_passive_out_of_circle_not_clamped(self):
         terms = (0j, 0j, 1 + 0j)
         self.assertAlmostEqual(abs(cal.correct(1.2 + 0j, *terms)), 1.2, places=12)
