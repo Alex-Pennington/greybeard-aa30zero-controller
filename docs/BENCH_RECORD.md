@@ -227,3 +227,73 @@ OK
 - **After the session:** no re-enumeration of `usb 1-10`, `mmcli -L` reported no modems, and `fuser` showed no holder.
 - **Result: B04-off PASS** for the objective "is `off` acknowledged". B04's independent RF-off evidence is still not taken.
 - **Raw log:** `bench/private/b04-off-20261207.jsonl`, private.
+
+## BR-2026-12-07-05 — first real kiosk `sweep` under the standing approval
+
+- **Approval basis:** Alex's Ruling A, option chosen "Standing: manual, dummy load" (DECISIONS "Rulings A and B"). The option read: "Any sweep a person triggers from the kiosk is approved while the analyzer sits on the bench into a dummy load. One sweep per click: no schedule, no loop, no retry. Antenna use stays out."
+- **Who triggered it:** the coordinator (ymir), on Alex's instruction "continue until you need me", as relayed in the worker brief. A coding agent ran the command.
+- **Standing file:** the worktree's `config/local-standing-approval.json` is a copy of the coordinator's file in the main checkout. `cmp` found them byte-identical (sha256 `574529f9…0494c`). The file was not edited.
+- **Fixture (owner condition in the ruling, not observed by the agent):** a dummy load on the SMA, no antenna and no transmitter path. Alex is the RF-off method, by unplugging the Uno's USB.
+- **Earlier runs of the kiosk path:** against the mock only. This is its first run against the device.
+
+### Rehearsal and timing check
+
+- **Simulated rehearsal:** run from `host/` with the same arguments and `--simulate` in place of `--port`/`--standing`. Result: exit 0, `COMPLETE`, `approval_basis.kind` `simulation` and accepted, 51 of 51 records, `post_sweep_off.verdict` `OK`.
+- **Deadline check before the real run:** the 20 s hard deadline is measured from `frx` (`host/greybeard_aa30zero/transaction.py:308`). At B03's rate of about 81 ms per point, 51 records take about 4.1 s. That is inside the 20 s hard deadline and far inside the 5 s inter-record deadline. No code was changed.
+
+### Real run, 2026-12-07: COMPLETE
+
+- **Command:** run from `host/`:
+  `python3 -m greybeard_aa30zero sweep --port /dev/ttyACM0 --standing --center-hz 15030000 --span-hz 29940000 --points 50 --off-after-sweep`
+  It ran from 10:09:51Z to 10:10:06Z and was run once, with no retry.
+- **Result:** `status` `COMPLETE`, `reason` `OK`, exit 0, and nothing on stderr. `approval_basis.kind` was `standing` and accepted. The profile was `aa30zero-fw150-bench`. `rf_state` was `UNKNOWN`, and `transmitter_permission` was false.
+- **Request:** 60,000 Hz to 30,000,000 Hz, `frx50`.
+- **Bytes sent, in order:** `ver`, `fq15030000`, `sw29940000`, `frx50` and `off`, each followed by CRLF. Each was sent once, and nothing else was written.
+
+| t (s) | dir | bytes |
+|---|---|---|
+| 0.000309 | open | |
+| 3.005165 | tx | `ver\r\n` |
+| 3.025649 | rx | `AA-30 ZERO 150\r\n` complete (2 chunks from 3.015400) |
+| 3.025830 | tx | `fq15030000\r\n` |
+| 3.046882 | rx | `OK\r\n` |
+| 3.047202 | tx | `sw29940000\r\n` |
+| 3.057521 | rx | `OK\r\n` |
+| 3.057826 | tx | `frx50\r\n` |
+| 6.999670 | rx | last record, then the trailing `OK\r\n` |
+| 10.000098 | tx | `off\r\n`, once, after the 3 s quiet window |
+| 10.010227 | rx | `OK\r\n` |
+| 15.011384 | close, after 5 s of quiet | |
+
+- **Count:** 51 records against `frx50`, `count_expected` 51 and `count_received` 51. That is the **N+1** profile (50 + 1, not 50), which agrees with B03 and B04-off. The trailing `OK` was present. The parse flagged nothing, and no data was quarantined.
+- **Timing:** the sweep took 3.94 s from `frx` to the trailing `OK`, about 77 ms per point, which agrees with B03.
+- **`post_sweep_off`:** `sent` true. `reply` `OK\r\n` (hex `4f4b0d0a`), about 10 ms after the send. `verdict` `OK`, `end` `quiet`, `rf_off_verified` false. The `OK` shows only that the analyzer accepted `off`. Whether RF stopped is NOT DETERMINABLE (D05), and RF state after the run is UNKNOWN.
+- **After the run:** `fuser /dev/ttyACM0` reported no holder (rc 1).
+
+### Readings (uncalibrated, reference 50 ohm assumed by the tool)
+
+The readings are uncalibrated, and the device does not state its reference impedance. SWR is the tool's computation against 50 ohm.
+
+- **Minimum SWR:** 1.143, at 25.8084 MHz.
+- **Maximum SWR:** 1.154, at 22.2156 MHz.
+- **R range:** 56.922 to 57.550 ohm.
+- **X range:** -2.228 to +0.028 ohm. X drifts from about -0.3 ohm at 60 kHz to about -2.0 ohm at 30 MHz.
+
+The 51 records are summarised here and not listed in full. Selected verbatim records, in MHz, ohm and ohm:
+
+```
+0.060000,57.437553,-0.282779
+15.030000,57.292997,-0.947070
+22.215600,57.533240,-1.450402
+25.808400,56.922493,-1.794716
+30.000000,57.167363,-2.013736
+```
+
+### Deviations and observations
+
+- **Deviation:** none from the brief.
+- **Observation:** R near 14-15 MHz reads about 57.2-57.4 ohm. B03 and B04-off read about 58.4-58.9 ohm at 14.0-15.0 MHz. The cause of the roughly 1.5 ohm difference is NOT DETERMINABLE from software, because the readings are uncalibrated and the load was not observed.
+
+**Result: PASS.** The kiosk `sweep` completed once against the device under the standing approval, and `off` was acknowledged. This is one sweep. It is not a repeatability or calibration result.
+
+**Raw output:** `bench/private/kiosk-val-20261207.json` (stdout) and `bench/private/kiosk-val-20261207-sim.json` (the rehearsal), both private.
