@@ -157,9 +157,9 @@ def kiosk_sweep(*, center_hz, span_hz, points_arg, reference_ohm=50.0, simulate=
         kw["pre_open_checks"] = pre_open_checks
     if clock is not None:
         kw["clock"] = clock
+    kw["lock_path"] = lock_path or SWEEP_LOCK_PATH       # every real run takes the lock
     if standing:
         kw["standing_path"] = standing_path or STANDING_APPROVAL_PATH
-        kw["lock_path"] = lock_path or SWEEP_LOCK_PATH
     adapter = SerialSweepAdapter(port, approval, profile=profile,
                                  off_after_sweep=off_after_sweep, **kw)
     try:

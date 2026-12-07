@@ -98,6 +98,7 @@ class KioskTests(unittest.TestCase):
             out = kiosk.kiosk_sweep(
                 center_hz=14_500_000, span_hz=1_000_000, points_arg=2,
                 port="/dev/ttyACM0", approval=path, clock=clock,
+                lock_path=os.path.join(d, "local-sweep.lock"),
                 transport_factory=lambda p, b: MockTransport(clock, analyzer_for(BENCH_FW150)),
                 pre_open_checks=lambda p: [("vid_pid", True, "mock")])
             self.assertEqual(out["status"], "COMPLETE")

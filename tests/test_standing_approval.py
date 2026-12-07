@@ -168,7 +168,7 @@ class ApprovalBasisEverywhere(Base):
                                         "operator_at_bench_can_unplug": True}}, f)
         out = kiosk.kiosk_sweep(port="/dev/ttyACM0", approval=path, clock=self.clock,
                                 transport_factory=self.factory, pre_open_checks=self.checks,
-                                **REQ)
+                                lock_path=self.lock, **REQ)
         self.assertEqual(out["status"], "COMPLETE")
         b = out["approval_basis"]
         self.assertEqual((b["kind"], b["accepted"], b["gate"]), ("per-run-token", True,
@@ -176,7 +176,7 @@ class ApprovalBasisEverywhere(Base):
         self.assertEqual(b["consumed_to"], path + ".used")
         out = kiosk.kiosk_sweep(port="/dev/ttyACM0", approval=path, clock=self.clock,
                                 transport_factory=self.factory, pre_open_checks=self.checks,
-                                **REQ)
+                                lock_path=self.lock, **REQ)
         self.assertEqual(out["reason"], "APPROVAL_REQUIRED")
         self.assertEqual(out["approval_basis"], {"kind": "per-run-token", "accepted": False})
 

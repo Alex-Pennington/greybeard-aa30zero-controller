@@ -18,9 +18,13 @@ schedules or retries. A refusal or failure is final for that token.
 Standing approval (Alex's Ruling A, 2026-12-07, DECISIONS "Rulings A and B")
 is the alternative to the token. `config/local-standing-approval.json`
 (gitignored, created only by the coordinator) must name the ruling and the
-attestation exactly. It is not consumed. A standing run takes a non-blocking
-lock on `config/local-sweep.lock` for the whole run, so two runs never
-overlap; a held lock refuses with BUSY and nothing waits or retries.
+attestation exactly. It is not consumed.
+
+Every real run, per-run token or standing, takes the same non-blocking lock
+on `config/local-sweep.lock` for the whole run, so two runs never overlap; a
+held lock refuses with BUSY and nothing waits or retries. A token run takes it
+after validating the token and before the pre-open checks, so BUSY never
+consumes the token.
 
 Optional post-sweep `off` (Ruling B, BENCH_RECORD BR-2026-12-07-04): off by
 default. When asked for, `off` CRLF is written once, only after the sweep has
@@ -371,8 +375,8 @@ class SerialSweepAdapter:
     """One instance runs at most one sweep. A second call is refused.
 
     Approval is either `approval_path` (per-run token, consumed) or
-    `standing_path` (Ruling A standing file, not consumed, with the sweep lock),
-    never both."""
+    `standing_path` (Ruling A standing file, not consumed), never both. Both
+    kinds take the sweep lock at `lock_path`."""
 
     def __init__(self, port, approval_path, *, profile=BENCH_FW150,
                  transport_factory=None, clock=None, pre_open_checks=default_pre_open_checks,
@@ -406,19 +410,24 @@ class SerialSweepAdapter:
                               "approval, not both")
             return self._run_standing(request, sweep_id)
         tok = load_token(self.approval_path, request)     # refuse early, not consumed
-        self.checks = list(self.pre_open_checks(self.port))
-        failed = [c for c in self.checks if not c[1]]
-        if failed:
-            raise Refused("PRE_OPEN_CHECK", "; ".join(f"{n}: {d}" for n, _, d in failed))
-        used, _ = consume_token(self.approval_path, request)   # consumed before the open
-        self.approval_basis = {"kind": "per-run-token", "accepted": True,
-                               "gate": tok["gate"], "approver": tok["approver"],
-                               "date": tok["date"], "attestations": tok["attestations"],
-                               "consumed_to": used}
-        self.transport = self.transport_factory(self.port, self.profile.baud)
-        return execute_sweep(self.transport, self.clock, self.profile, request,
-                             simulated=False, sweep_id=sweep_id,
-                             off_after_sweep=self.off_after_sweep)
+        lock = SweepLock(self.lock_path)                  # BUSY leaves the token unused
+        lock.acquire()
+        try:
+            self.checks = list(self.pre_open_checks(self.port))
+            failed = [c for c in self.checks if not c[1]]
+            if failed:
+                raise Refused("PRE_OPEN_CHECK", "; ".join(f"{n}: {d}" for n, _, d in failed))
+            used, _ = consume_token(self.approval_path, request)   # consumed before the open
+            self.approval_basis = {"kind": "per-run-token", "accepted": True,
+                                   "gate": tok["gate"], "approver": tok["approver"],
+                                   "date": tok["date"], "attestations": tok["attestations"],
+                                   "consumed_to": used, "lock": self.lock_path}
+            self.transport = self.transport_factory(self.port, self.profile.baud)
+            return execute_sweep(self.transport, self.clock, self.profile, request,
+                                 simulated=False, sweep_id=sweep_id,
+                                 off_after_sweep=self.off_after_sweep)
+        finally:
+            lock.release()
 
     def _run_standing(self, request, sweep_id):
         doc = load_standing(self.standing_path)

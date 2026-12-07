@@ -115,3 +115,9 @@ Alex ruled both in his question dialog on 2026-12-07, relayed by the coordinator
   - A safety loss while READY latches FAULT with the safety reason (AA-08). The check runs first on every operation, `status` included, and on every poll (event order: fault/inhibit first). Only `acknowledge` leaves FAULT, to DISARMED.
   - An unsafe observation in DISARMED or CONFIGURE is not a fault. Neither state permits a sweep, and the boot default is UNKNOWN.
 - **Tests.** `tests/test_ready_requires_safety.py`.
+
+## Sweep lock on every real run — 2026-12-07
+
+- **Defect.** Only standing runs (Ruling A) took `config/local-sweep.lock`. A per-run-token run took none, so it could overlap a standing run or another token run.
+- **Change.** Every real sweep takes the same non-blocking lock for the whole run, and a held lock refuses with `BUSY`. Nothing waits, retries or loops. A token run validates its token first and then takes the lock, before the pre-open checks and before it consumes the token, so `BUSY` never burns a token. `approval_basis.lock` names the lock on both paths.
+- **Tests.** `tests/test_sweep_lock_all_runs.py`. The existing token-path tests now pass a lock under `<worktree>/.tmp`, so the suite never creates `config/local-sweep.lock`.
