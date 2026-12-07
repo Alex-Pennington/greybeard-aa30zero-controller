@@ -54,3 +54,18 @@ Record decision, evidence, approval and linked tests; all unknown physical value
 - **Coordinator's reading, not his words.** This approves B03, the first sweep (`fq14500000`, `sw1000000`, `frx2`) into the dummy load, as drafted in RF_PLAN.md §3. Alex is the RF-off method, by unplugging the Uno's USB. He accepts that no independent RF observer exists today.
 - **B04 is WAIVED BY OWNER, not passed.** There is still no independent RF-off evidence, and whether RF stops after FRX remains NOT DETERMINABLE.
 - **Tool.** `host/bench_b03_sweep.py` requires a single-use token naming this ruling and consumes it before opening the port. It was not run when written. The run waits for the coordinator's go after the RF_PLAN review.
+
+## B03 override of repo safety clauses — 2026-12-07, this one sweep only
+
+- **Override.** A separate review of RF_PLAN.md raised gate objections. The coordinator ruled that Alex's verbatim B03 ruling above answers them and overrides them for the single B03 sweep (`fq14500000`, `sw1000000`, `frx2`, into the dummy load). The clauses overridden are:
+  - AGENTS.md:4: "M1 is offline host simulation only ... or RF."
+  - AGENTS.md:6: "No physical connection or active test without separate owner approval and independent safety review."
+  - SPECIFICATION.md:13 (AA-07): "independently observed safe isolated route, transmitter inhibit and no external RF before ... sweep permission."
+  - SPECIFICATION.md:20 (AA-14): "No assumed FRX abort command or RF-off confirmation ... Maintain inhibit until independently safe."
+  - HARDWARE.md:18: the RF safety boundary.
+- **Scope of the override.** It covers no other sweep and no other stimulus. AGENTS.md is unchanged.
+- **N vs N+1.** The sources conflict:
+  - RigExpert's FRX10 example returns 11 rows, which is N+1 ([2], `wb_old.html.txt:127-148`).
+  - WB9RAA's sketch on the same page says "frx3 returns 3 lines BEGIN,CENTER,END", which is N (`wb_old.html.txt:454`).
+
+  The tool therefore accepts 2 or 3 records for `frx2` and reports which it saw. A trailing `OK` is recorded as a trailing reply, not as a malformed record.

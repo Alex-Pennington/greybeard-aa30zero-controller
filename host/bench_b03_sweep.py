@@ -50,6 +50,8 @@ RULING = ("no need to be so worried, I have used this device before. "
           "plese proceed. it i need to i wull unplug it.")
 TOKEN_REQUIRED = {
     "gate": "B03",
+    "record_id": "BR-2026-12-07-03",
+    "relayed_by": "coordinator (ymir), from Alex's own message",
     "approver": "Alex",
     "date": "2026-12-07",
     "ruling": RULING,
@@ -90,6 +92,9 @@ def run_gates(port):
 
 def consume_token(token_path):
     """Validate the approval token, then rename it so it cannot be used again."""
+    used = token_path + ".used"
+    if os.path.exists(used):
+        raise Abort(f"{used} exists: this approval was already consumed")
     if not os.path.isfile(token_path):
         raise Abort(f"no approval token at {token_path}")
     with open(token_path) as f:
@@ -97,7 +102,6 @@ def consume_token(token_path):
     for k, v in TOKEN_REQUIRED.items():
         if tok.get(k) != v:
             raise Abort(f"approval token field {k!r} does not match")
-    used = f"{token_path}.used-{int(time.time())}"
     os.rename(token_path, used)
     return used
 
@@ -230,6 +234,8 @@ def session(ser, clock, log):
             summary["bad_lines"].append({"raw_hex": bytes(buf).hex(), "why": "unterminated"})
         n = len(summary["records"])
         summary["count"] = n
+        # Both are valid: RigExpert's FRX10 example gives 11 rows (N+1); WB9RAA's
+        # sketch on the same page says "frx3 returns 3 lines" (N).
         summary["profile_match"] = {FRX_N: "N", FRX_N + 1: "N+1"}.get(n, "COUNT_MISMATCH")
     return summary
 

@@ -149,3 +149,6 @@ The 38400 rate rests on the stock source, not on a measurement.
 - **Approval for B03:** Alex, 2026-12-07, in his own words, relayed by the coordinator: "no need to be so worried, I have used this device before. plese proceed. it i need to i wull unplug it." The coordinator reads this as approval of B03, with Alex as the RF-off method (USB unplug) and no independent observer.
 - **B04: WAIVED BY OWNER.** This is not PASS. No independent RF-off evidence was taken.
 - **B03: NOT RUN yet.** The tool `host/bench_b03_sweep.py` was written and dry-run offline against a fake serial object only: no port and no hardware. It waits for the coordinator's go.
+- **RF state note.** RF state is UNKNOWN whenever the board is powered, not only after `frx`. RigExpert's page says the analyzer can be automated to "perform periodic measurements immediately after the power is applied" ([2], `wb_old.html.txt:117`). This is a record note, not a tool gate.
+- **Token.** `bench/private/approvals/B03.json`, bound to this record ID, records Alex's ruling as relayed by the coordinator from his own message. It is single-use: the tool refuses if `B03.json.used` exists or the log exists.
+- **Repo clauses overridden for this sweep:** see DECISIONS "B03 override".
