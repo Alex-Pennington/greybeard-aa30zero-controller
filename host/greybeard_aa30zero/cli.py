@@ -2,9 +2,11 @@
 
   sweep   One kiosk sweep, JSON on stdout. --simulate uses the mock; otherwise
           --port and one of --approval (per-run token) or --standing (Ruling A
-          standing approval, config/local-standing-approval.json) are required
-          and the run is ACTIVE RF. --off-after-sweep (default off) sends `off`
-          once after a COMPLETE sweep.
+          or Ruling C standing approval, config/local-standing-approval.json)
+          are required and the run is ACTIVE RF. --fixture (default dummy-load)
+          labels what is on the port; Ruling A and a token accept only
+          dummy-load. --off-after-sweep (default off) sends `off` once after a
+          COMPLETE sweep.
   jsonl   Offline JSON-lines supervision protocol on stdin/stdout. Simulation
           only: there is no option that reaches a serial port.
   analyze Offline analysis of saved sweep files (docs/ANALYSIS.md). No port,
@@ -21,6 +23,7 @@ from .export import dumps
 from .jsonl import JsonLineServer
 from .kiosk import EXIT_USAGE, exit_code, kiosk_sweep
 from .profiles import BENCH_FW150, COMPLETION_COUNT_THEN_OK, PROFILES, get_profile
+from .serial_adapter import FIXTURES
 from .safety import MockSafety, Observation, safe_bench
 from .supervisor import Supervisor
 from .transport import MockTransport
@@ -49,6 +52,10 @@ def _parser():
     s.add_argument("--standing", action="store_true",
                    help="use the standing approval config/local-standing-approval.json "
                         "(real run; takes the sweep lock)")
+    s.add_argument("--fixture", choices=FIXTURES, default=None,
+                   help="what is on the analyzer port (real run; default dummy-load). "
+                        "Ruling A and a per-run token accept only dummy-load; Ruling C "
+                        "accepts all. A label only: software cannot verify it")
     s.add_argument("--off-after-sweep", action="store_true",
                    help="send `off` once after a COMPLETE sweep (BR-2026-12-07-04); "
                         "an OK is not RF-off evidence")
@@ -99,8 +106,8 @@ def main(argv=None, stdin=None, stdout=None):
         return run_jsonl(args, stdin, stdout)
     if args.cmd == "analyze":
         return analysis_cli.run(args, stdout)
-    if args.simulate and (args.port or args.approval or args.standing):
-        sys.stderr.write("--simulate takes no --port, --approval or --standing\n")
+    if args.simulate and (args.port or args.approval or args.standing or args.fixture):
+        sys.stderr.write("--simulate takes no --port, --approval, --standing or --fixture\n")
         return EXIT_USAGE
     if args.approval and args.standing:
         sys.stderr.write("give --approval or --standing, not both\n")
@@ -113,6 +120,7 @@ def main(argv=None, stdin=None, stdout=None):
                       reference_ohm=args.reference_ohm, simulate=args.simulate,
                       profile_id=args.profile, load=args.load, port=args.port,
                       approval=args.approval, standing=args.standing,
-                      off_after_sweep=args.off_after_sweep, include_csv=args.csv)
+                      off_after_sweep=args.off_after_sweep, fixture=args.fixture,
+                      include_csv=args.csv)
     stdout.write(dumps(out) + "\n")
     return exit_code(out)

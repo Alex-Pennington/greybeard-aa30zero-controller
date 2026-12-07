@@ -3,8 +3,10 @@
 `--simulate` runs the shared sweep path against MockTransport and a synthetic
 analyzer on a fake clock. Without it, the sweep goes through
 SerialSweepAdapter, which needs an explicit port and either a per-run approval
-token or the standing approval (Ruling A). Every output carries
-`approval_basis`. `off_after_sweep` (default off) sends `off` once after a
+token or the standing approval (Ruling A or Ruling C). Every output carries
+`approval_basis`. A real run's `fixture` (default "dummy-load") is an operator
+label recorded in `approval_basis.fixture` and `metadata.fixture`; software
+cannot verify it. `off_after_sweep` (default off) sends `off` once after a
 COMPLETE sweep (Ruling B; BENCH_RECORD BR-2026-12-07-04).
 """
 
@@ -48,6 +50,9 @@ def build_output(result, profile, request, *, simulated, trace, approval_basis,
     z0 = request.reference_ohm
     meta = metadata(result, z0, profile, session_id=None, calibration=calibration,
                     utc_time=utc_time)
+    if "fixture" in approval_basis:
+        meta["fixture"] = approval_basis["fixture"]
+        meta["approval_ruling"] = approval_basis.get("ruling")
     out = {
         "schema": f"greybeard-aa30zero/kiosk-sweep/{SCHEMA_VERSION}",
         "ok": result.status == "COMPLETE",
@@ -112,12 +117,13 @@ def exit_code(out):
 def kiosk_sweep(*, center_hz, span_hz, points_arg, reference_ohm=50.0, simulate=False,
                 profile_id=None, load="50", port=None, approval=None, standing=False,
                 standing_path=None, lock_path=None, off_after_sweep=False,
-                include_csv=False, transport_factory=None, pre_open_checks=None,
+                fixture=None, include_csv=False, transport_factory=None, pre_open_checks=None,
                 clock=None):
     """Returns the output dict. Never raises for an operational refusal.
 
     `standing=True` uses the standing approval at `standing_path` (default
-    config/local-standing-approval.json) instead of a per-run token."""
+    config/local-standing-approval.json) instead of a per-run token. `fixture`
+    applies to real runs only; None means "dummy-load"."""
     if simulate:
         basis = dict(SIMULATION_BASIS)
     else:
@@ -130,6 +136,9 @@ def kiosk_sweep(*, center_hz, span_hz, points_arg, reference_ohm=50.0, simulate=
                                   "real sweeps use the bench profile only", simulated=False,
                                   approval_basis=basis)
         profile = BENCH_FW150
+    if simulate and fixture is not None:
+        return refused_output("BAD_RANGE", "fixture applies to real sweeps only; a simulated "
+                              "sweep uses load", simulated=True, approval_basis=basis)
     try:
         request = validate_request(center_hz, span_hz, points_arg, reference_ohm, profile)
     except RequestError as e:
@@ -161,7 +170,7 @@ def kiosk_sweep(*, center_hz, span_hz, points_arg, reference_ohm=50.0, simulate=
     if standing:
         kw["standing_path"] = standing_path or STANDING_APPROVAL_PATH
     adapter = SerialSweepAdapter(port, approval, profile=profile,
-                                 off_after_sweep=off_after_sweep, **kw)
+                                 off_after_sweep=off_after_sweep, fixture=fixture, **kw)
     try:
         result = adapter.run_once(request)
     except Refused as e:

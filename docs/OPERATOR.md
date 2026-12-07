@@ -4,15 +4,22 @@ For the person at the bench running sweeps under Alex's Ruling A: "Any sweep a p
 the kiosk is approved while the analyzer sits on the bench into a dummy load. One sweep per click:
 no schedule, no loop, no retry. Antenna use stays out." (DECISIONS "Rulings A and B").
 
+Ruling C (DECISIONS "Ruling C", 2026-12-07) widens it: "Standing approval also covers kiosk sweeps
+into an open, a short, a 50 Ω load, or a coax with no far-end connection or with a resistor on it.
+Still bench only, one sweep per click, never an antenna or transmitter path." Ruling C applies only
+when the coordinator has written the standing file in the Ruling C form. Under a Ruling A file, the
+dummy load is still the only fixture.
+
 **Every sweep transmits.** The analyzer puts out about +13 dBm on every frequency it steps through
 (CAPABILITY_SURVEY §2, §7.2).
 
 ## 1. Connect
 
-1. With the USB cable unplugged, put the 50-ohm dummy load on the analyzer's SMA. Touch the cable
-   shield to ground before you connect it. The vendor's manual warns against static discharge, and
-   says to connect the cable to the analyzer before connecting the analyzer to the computer [1]
-   (CAPABILITY_SURVEY §7.1).
+1. With the USB cable unplugged, put the fixture on the analyzer's SMA: the 50-ohm dummy load, or,
+   under Ruling C only, an open, a short, a 50 Ω load standard, or a bench coax with nothing on its
+   far end or a resistor on it. Touch the cable shield to ground before you connect it. The
+   vendor's manual warns against static discharge, and says to connect the cable to the analyzer
+   before connecting the analyzer to the computer [1] (CAPABILITY_SURVEY §7.1).
 2. The analyzer sits on the Uno in the stock plug-on arrangement. Plug the Uno's USB into Saga. It
    appears as `/dev/ttyACM0`, USB ID `2341:0043` (BENCH_RECORD BR-2026-12-07-01).
 3. Nothing goes on the barrel jack or VIN. The analyzer's power comes from the Uno's USB, so
@@ -21,16 +28,23 @@ no schedule, no loop, no retry. Antenna use stays out." (DECISIONS "Rulings A an
 From the moment the USB is plugged in, treat the RF state as UNKNOWN. Whether the analyzer emits RF
 at power-up is NOT DETERMINABLE (BENCH_RECORD.md:152, CAPABILITY_SURVEY ND-02).
 
-## 2. Check the load
+## 2. Check the fixture
 
-Before every session, look at the SMA:
+Before every session, and every time you change the fixture, look at the SMA:
 
-- The dummy load is on it, and nothing else: no tee, no coax run, no antenna, no tuner, no radio,
-  and no path to any transmitter (RF_PLAN §3, attestation 2).
+- The fixture you will name with `--fixture` is on it, and nothing else: no tee, no antenna, no
+  tuner, no radio, and no path to any transmitter. A bench coax (Ruling C only) ends open or in a
+  resistor, on the bench, and goes nowhere else.
 - No antenna connected to anything is within reach of the analyzer while the station can transmit
   (§5 below).
 
-The software cannot check any of this (AGENTS.md:6). Your look is the check.
+> **Superseded 2026-12-07 by Ruling C.** This section read "Check the load", and its first check
+> read: "The dummy load is on it, and nothing else: no tee, no coax run, no antenna, no tuner, no
+> radio, and no path to any transmitter (RF_PLAN §3, attestation 2)." Under a Ruling A file that is
+> still the check.
+
+The software cannot check any of this (AGENTS.md:6). Your look is the check, and `--fixture` only
+records what you say is there.
 
 ## 3. Run a sweep
 
@@ -46,6 +60,10 @@ This is the command recorded in BR-2026-12-07-05. It sweeps 60 kHz–30 MHz in 5
 about 15 s. To try the same command with no RF, replace `--port /dev/ttyACM0 --standing` with
 `--simulate`.
 
+- Name the fixture with `--fixture`: `dummy-load` (the default when you leave it out), `open`,
+  `short`, `load`, `coax-open` or `coax-terminated`. The name goes into the output
+  (`approval_basis.fixture`, `metadata.fixture`) marked `verified_by_software: false`. Under a
+  Ruling A file, anything but `dummy-load` is refused with `APPROVAL_REQUIRED` and nothing is sent.
 - One command is one sweep. To sweep again, run it again. Never wrap it in a loop, a timer or a
   retry.
 - `BUSY` means another sweep holds the lock. Wait for it to end; do not force it.
@@ -66,8 +84,9 @@ The command prints one JSON object (field reference: [host/README](../host/READM
 | `validity.simulated` | true for `--simulate`. Simulated numbers are not measurements |
 | `post_sweep_off.verdict` | `OK` means the analyzer accepted `off`. It does **not** mean RF stopped (`rf_off_verified` is always false) |
 | `rf_state` | always `UNKNOWN` |
+| `approval_basis.ruling`, `approval_basis.fixture` | the ruling the sweep ran under, and the fixture you named. The fixture is your label, not a measurement |
 
-What to expect from this fixture: about 57–59 ohm and SWR about 1.14–1.18 against 50, not 50 ohm
+What to expect from the dummy load: about 57–59 ohm and SWR about 1.14–1.18 against 50, not 50 ohm
 and 1.0. The cause is NOT DETERMINABLE (BR-2026-12-07-03, -05). Inference: a reading far from
 that suggests the load or the lead has changed. Stop and look before sweeping again.
 
@@ -89,7 +108,9 @@ Unplug it:
 - **Never connect an antenna to the analyzer while the station transmitter can transmit**, and
   never put it on or near the station's antenna path. An ALE station transmits on its own
   schedule. Its signal on a nearby antenna can damage the analyzer, and no input rating is
-  published (CAPABILITY_SURVEY §7.1, ND-12). Ruling A keeps antenna use out altogether.
+  published (CAPABILITY_SURVEY §7.1, ND-12). Ruling A keeps antenna use out altogether, and Ruling C
+  says "never an antenna or transmitter path". A bench coax under Ruling C ends open or in a
+  resistor, never at an antenna.
 - **Never put the analyzer inline** between a radio, amplifier or tuner and an antenna
   (HARDWARE.md, "RF safety boundary").
 - **Never send `BOOTLOADER`**, or `FLASHE`, `FLASHW` or `FLASHS`, from any program. `BOOTLOADER`

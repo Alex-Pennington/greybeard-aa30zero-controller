@@ -13,9 +13,16 @@ Conceptual modes: STATION (analyzer physically isolated, no analyzer permission)
   process per operator click. The call, the output schema and the exit codes are in
   [host/README.md](../host/README.md), "Calling it from greybeard-ale-public". Nothing has been
   built in greybeard-ale-public, and no companion repo has been changed.
-- The approved use is Alex's Ruling A only: "Any sweep a person triggers from the kiosk is approved
-  while the analyzer sits on the bench into a dummy load. One sweep per click: no schedule, no
-  loop, no retry. Antenna use stays out." (DECISIONS "Rulings A and B").
+- The approved use is Alex's Ruling A, widened by Ruling C. Ruling A: "Any sweep a person triggers
+  from the kiosk is approved while the analyzer sits on the bench into a dummy load. One sweep per
+  click: no schedule, no loop, no retry. Antenna use stays out." (DECISIONS "Rulings A and B").
+  Ruling C: "Standing approval also covers kiosk sweeps into an open, a short, a 50 Ω load, or a coax with no far-end connection or with a resistor on it. Still bench only, one sweep per click, never an antenna or transmitter path." (DECISIONS "Ruling C"). Ruling C applies only when the standing
+  file is in the Ruling C form. The kiosk passes `--fixture` with what the operator says is on the
+  port (default `dummy-load`); it is a label, and software cannot verify it.
+  > *Superseded 2026-12-07 by Ruling C. This item read: "The approved use is Alex's Ruling A only:
+  > "Any sweep a person triggers from the kiosk is approved while the analyzer sits on the bench
+  > into a dummy load. One sweep per click: no schedule, no loop, no retry. Antenna use stays
+  > out." (DECISIONS "Rulings A and B")."*
 - So the kiosk path is the bench case: the analyzer is not on any station antenna, and the modes
   STATION, ISOLATED_TEST and TRANSITION above are not implemented. A result carries
   `transmitter_permission: false` and grants nothing to SG-500, SG-235, AT-AUTO or greybeard-ale.

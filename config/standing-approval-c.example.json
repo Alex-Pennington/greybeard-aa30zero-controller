@@ -1,0 +1,12 @@
+{
+  "kind": "standing-approval",
+  "gate": "KIOSK_SWEEP_STANDING",
+  "ruling": "Ruling C",
+  "ruling_option": "Extend to bench standards (Recommended)",
+  "ruling_text": "Standing approval also covers kiosk sweeps into an open, a short, a 50 \u03a9 load, or a coax with no far-end connection or with a resistor on it. Still bench only, one sweep per click, never an antenna or transmitter path.",
+  "ruling_date": "2026-12-07",
+  "approver": "Alex",
+  "relayed_by": "coordinator (ymir)",
+  "widens": "Ruling A",
+  "attestation": "bench, standards or dummy load or bench coax, no antenna, no transmitter path"
+}
