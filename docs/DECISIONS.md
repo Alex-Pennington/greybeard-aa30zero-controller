@@ -105,6 +105,38 @@ Alex ruled both in his question dialog on 2026-12-07, relayed by the coordinator
 - It is off by default. That `off` is acknowledged rests on this one observation, and the analyzer's reply proves only that the command was accepted.
 - D05 is unchanged: whether RF stops after `off` is NOT DETERMINABLE without an independent observer, and Alex, unplugging the USB, stays the backstop.
 
+## Analyzer firmware ruling — 2026-12-07
+
+- **Alex ruled in his question dialog on 2026-12-07, relayed by the coordinator (ymir). This is the option he chose, not his sentence: "Stay on 1.5 (Recommended)".** The option read: "The kiosk does channel checks with narrow sweeps. No adapter or risk to the analyzer. Revisit if you want VHF use." The option text is the coordinator's wording. His act was choosing it.
+- **Effect.** The analyzer stays on its installed firmware, `AA-30 ZERO 150` (BENCH_RECORD BR-2026-12-07-02). Inference: that is firmware 1.5 (CAPABILITY_SURVEY §2, ND-08). No update is planned, through the Uno or through a USB-to-UART adapter.
+- **Conditional element.** The option text names a revisit trigger: VHF use. Inference: use above 30 MHz would probably need firmware 2.0 (CAPABILITY_SURVEY §4.4, U21). This entry records the trigger, not whether it has fired.
+- It agrees with AGENTS.md:4 ("Never flash ... analyzer") and SPECIFICATION AA-02.
+
+## Scope of Ruling A — 2026-12-07, coordinator's reading
+
+**This entry is the coordinator's (ymir) reading of Ruling A. It is not Alex's words.** His act was choosing the option "Standing: manual, dummy load", whose text read: "Any sweep a person triggers from the kiosk is approved while the analyzer sits on the bench into a dummy load. One sweep per click: no schedule, no loop, no retry. Antenna use stays out." (see "Rulings A and B" above).
+
+- **Reading.** Ruling A approves standing kiosk sweeps on the bench into the dummy load. For that scope only, it stands in for the independent safety evidence that AGENTS.md:6 ("No physical connection or active test without separate owner approval and independent safety review") and SPECIFICATION AA-07 ("independently observed safe isolated route, transmitter inhibit and no external RF before ... sweep permission") require. This is the same way the "B03 override" above stood in for them for the single B03 sweep.
+- **Evidence basis.** The attestation in the standing file, "bench, dummy load, no antenna, no transmitter path", is the evidence basis. Nothing in software verifies it. The kiosk's real `sweep` path reads no route, inhibit or RF observation (host/README.md; `host/greybeard_aa30zero/serial_adapter.py`).
+- **Limits, from the option text.** Antenna use stays out. There is one sweep per click, with no schedule, loop or retry. The reading does not address per-run token sweeps. AGENTS.md and SPECIFICATION.md are unchanged.
+
+## READY requires the safe fixture — 2026-12-07
+
+- **Defect.** The supervisor entered READY as soon as `ver` was identified, whatever the safety observation said. `jsonl --scenario unsafe` therefore reported READY, and only `measure` refused.
+- **Spec text.** SPECIFICATION.md, Model: "READY (profile and safe fixture valid; no sweep yet)". AA-08: "Any stale/invalid interlock ... latches fault". AA-19: "No auto rearm ... explicit safe acknowledgement only". The spec does not say what state holds an identified session whose fixture is unsafe, or what happens when the fixture becomes unsafe in READY.
+- **Reading taken, the stricter one:**
+  - Identification promotes to READY only if the independent safety observation is valid at that moment. Otherwise the supervisor stays in CONFIGURE, and `measure` refuses with the safety reason (`INTERLOCK_OPEN`, `ROUTE_UNKNOWN` or `RF_UNKNOWN`). The jsonl `configure` reply is `ok:false` with that reason.
+  - Nothing promotes CONFIGURE to READY on its own, even when the observation turns safe. Only an explicit `configure`, which re-identifies, can reach READY.
+  - A safety loss while READY latches FAULT with the safety reason (AA-08). The check runs first on every operation, `status` included, and on every poll (event order: fault/inhibit first). Only `acknowledge` leaves FAULT, to DISARMED.
+  - An unsafe observation in DISARMED or CONFIGURE is not a fault. Neither state permits a sweep, and the boot default is UNKNOWN.
+- **Tests.** `tests/test_ready_requires_safety.py`.
+
+## Sweep lock on every real run — 2026-12-07
+
+- **Defect.** Only standing runs (Ruling A) took `config/local-sweep.lock`. A per-run-token run took none, so it could overlap a standing run or another token run.
+- **Change.** Every real sweep takes the same non-blocking lock for the whole run, and a held lock refuses with `BUSY`. Nothing waits, retries or loops. A token run validates its token first and then takes the lock, before the pre-open checks and before it consumes the token, so `BUSY` never burns a token. `approval_basis.lock` names the lock on both paths.
+- **Tests.** `tests/test_sweep_lock_all_runs.py`. The existing token-path tests now pass a lock under `<worktree>/.tmp`, so the suite never creates `config/local-sweep.lock`.
+
 ## Offline analyses — design choices, 2026-12-07, branch feat/analysis
 
 - **Scope.** The coordinator's brief relays Alex's "we want to fully utalize this tool". It asks for the host-only analyses the survey rates documented or community-proven (CAPABILITY_SURVEY §5, §10): U04, U01/U03, U02 planning, U05, U06/U08/U09 and U10. They are pure functions over saved records, behind `analyze`. The method, formulas and sources are in docs/ANALYSIS.md.

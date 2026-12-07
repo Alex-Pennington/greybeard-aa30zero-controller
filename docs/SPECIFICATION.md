@@ -32,3 +32,32 @@ DISARMED (default), IDENTIFY (mock passive command), CONFIGURE (mock settings), 
 
 ## Math
 Z=R+jX; |Z|=hypot(R,X); phase=atan2(X,R); Gamma=(Z-Z0)/(Z+Z0); SWR=(1+|Gamma|)/(1-|Gamma|) for |Gamma|<1; return loss=-20 log10(|Gamma|). At perfect match return loss is infinite (represent explicitly, not JSON Infinity); at |Gamma|=1 SWR infinite; invalid/passivity violations flagged, not clamped. Reference impedance 25/50/75/100 ohms documented; default synthetic 50, no hardware configuration inferred. Derived SWR outside published 1–100 range labelled beyond specified range. Measurement uncertainty and plane matter. Resonance is a reactance zero crossing, not necessarily low SWR; bandwidth must identify threshold and sampled bounds. Cable fault distance deferred pending calibrated frequency sampling and velocity factor evidence.
+
+## Notes where this draft is now contradicted — 2026-12-07
+
+> *Superseded 2026-12-07, evidence classes, line 3: "M actual measurement (none)". Measurements
+> exist (BENCH_RECORD BR-2026-12-07-02 to -05). "Ubuntu host -> existing Uno passthrough" no
+> longer describes the chain: the Uno held an HX711 program and now runs RigExpert's stock
+> repeater (BR-2026-12-07-02). "No ... live serial access in M1" is superseded for the kiosk host
+> tool (DECISIONS "Host tool and serial adapter").*
+
+> *Superseded 2026-12-07, AA-02 ("no flash"): overridden for the Uno, for RigExpert's stock
+> repeater only, by Alex's ruling (DECISIONS "D01 update", "D01/D02/D03 update"). It still holds
+> for the analyzer: firmware stays on 1.5 by Alex's ruling (DECISIONS "Analyzer firmware ruling").*
+
+> *Superseded 2026-12-07, AA-07 and AA-14: overridden for the single B03 sweep (DECISIONS "B03
+> override"). The kiosk's real `sweep` path does not read independent route, inhibit or RF
+> observations at all. It runs on Alex's Ruling A or a per-run token, whose attestations record
+> the owner's word and not an observation (DECISIONS "Host tool and serial adapter", "Rulings A
+> and B"). For standing kiosk sweeps on the bench into the dummy load, the
+> coordinator reads Ruling A as standing in for AA-07's independent evidence, with the standing
+> file's attestation as the unverified evidence basis (DECISIONS "Scope of Ruling A"). That is a
+> reading, not Alex's words. The reading does not address per-run token sweeps.*
+
+> *Superseded 2026-12-07, AA-11: firmware 150 has a tested profile, `aa30zero-fw150-bench`: N+1
+> records followed by `OK` (BR-2026-12-07-03 to -05). The profile remains
+> `hardware_verified: false`.*
+
+> *Note 2026-12-07, AA-14: still holds. The tool sends `off` after a COMPLETE sweep under Ruling B,
+> and records the `OK` reply without treating it as RF-off confirmation (`rf_off_verified` is
+> always false).*

@@ -141,7 +141,8 @@ class JsonLineServer:
                 sup.run_until_idle()
                 r = sup.status()
                 r["ok"] = sup.state == "READY"
-                r["reason"] = "OK" if r["ok"] else (sup.fault_reason or "BAD_STATE")
+                r["reason"] = "OK" if r["ok"] else (sup.fault_reason or sup.ready_denied
+                                                    or "BAD_STATE")
         elif op == "measure":
             r = sup.measure()
             if r["ok"]:

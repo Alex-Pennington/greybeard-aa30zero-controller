@@ -2,11 +2,14 @@
 
 A transport has open(), read(max_bytes) -> bytes (non-blocking, may be
 empty), write(data) -> int and close(). It raises TransportError on a lost
-link. MockTransport never touches hardware: it delivers bytes scheduled by a
+link. Every write passes allowlist.check_command() first and raises
+CommandRefused, with nothing sent, for anything outside the allow-list. MockTransport never touches hardware: it delivers bytes scheduled by a
 synthetic device or injected by a test, at fake-clock times.
 """
 
 import bisect
+
+from .allowlist import check_command
 
 
 class TransportError(Exception):
@@ -86,8 +89,8 @@ class MockTransport:
         return bytes(out)
 
     def write(self, data):
+        data = check_command(data)      # allow-list first: refused bytes never go out
         self._check_link()
-        data = bytes(data)
         self.writes.append(data)
         self._event("tx", data)
         if self.device is not None:
