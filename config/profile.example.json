@@ -5,8 +5,8 @@
   "physical_control_allowed": false,
   "installed_bridge": {
     "board": "Arduino Uno (owner reported)",
-    "firmware": "RigExpert stock AA-30.ZERO Uno serial repeater example (owner ruling 2026-12-07; variant unverified)",
-    "host_baud": 38400,
+    "firmware": "not a serial passthrough: flash readback 2026-12-07 holds a load-cell (HX711) calibration program; see BENCH_RECORD BR-2026-12-07-02",
+    "host_baud": null,
     "native_baud_documented": 38400,
     "uart_selection": null,
     "reset_behavior": null

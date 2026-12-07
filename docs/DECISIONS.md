@@ -34,3 +34,10 @@ Record decision, evidence, approval and linked tests; all unknown physical value
 [1] RigExpert Ukraine Ltd., "AA-30.ZERO", GitHub repository RigExpertDev/AA-30.ZERO, no licence declared, commit e3ae122. https://github.com/RigExpertDev/AA-30.ZERO
 
 [2] RigExpert, "Getting started with the ZERO", web page. https://old.rigexpert.com/products/antenna-analyzers/aa-30-zero/getting-started-with-the-zero/ (fetched via the Wayback Machine snapshot 20260716105137, because the live page returns HTTP 403)
+
+## D01 update — 2026-12-07
+
+- **Flash ruling, Alex's, 2026-12-07, question dialog (relayed by the coordinator):** "flash it with the standard template rig expert suggests". For RigExpert's `AA-30_ZERO_serial_repeater.ino` only, this overrides the repo's "never flash the installed Uno bridge" (AGENTS.md:4, SPECIFICATION AA-02). AGENTS.md is unchanged.
+- **Evidence that supersedes the 2026-12-07 "stock example installed" entry above.** A flash readback (BENCH_RECORD BR-2026-12-07-02) shows the Uno holds a load-cell calibration program with HX711 strings. It does not hold a RigExpert bridge. Owner report O1 and the "Stock RigExpert example" ruling therefore do not describe the installed firmware.
+- **Effect on D02.** The installed program's serial rate is NOT DETERMINABLE. 38400 remains the stock bridge's rate, not this board's current rate.
+- **Status.** The flash was held before any write, pending the owner's decision with this evidence. The backup is kept privately.

@@ -89,3 +89,27 @@ The session was held because B01 is blocked. No port was opened, and no bytes we
 The 38400 rate rests on the stock source, not on a measurement.
 
 **Result: FAIL.** The procedure executed as approved, but the identification objective was not met. **Deviations:** the pre-open gate was revised as described above, and the silent window was 3.0 s, longer than the 2.5 s minimum. **Raw log:** `bench/private/b02-ver-20261207.jsonl` and `.raw`, private and not in Git. **Next:** none authorised. Any further session needs new approval.
+
+## BR-2026-12-07-02 — bridge reflash (held) and flash backup
+
+- **Approval:** Alex, 2026-12-07, question dialog, relayed by the coordinator: "flash it with the standard template rig expert suggests". The coordinator added a flash readback before any write.
+- **Sketch:** RigExpert `AA-30_ZERO_serial_repeater.ino` from https://github.com/RigExpertDev/AA-30.ZERO , commit e3ae122 (master's head when re-fetched), sha256 `59a8ef38c61097e6a6d2febcac675691f2851c298b53f275bb7e2acec1d66323`. It is byte-identical to the earlier fetch. Kept in `bench/private/sketch/` and not committed, because the repo declares no licence.
+- **Toolchain:**
+  - arduino-cli 1.5.0 and core `arduino:avr@1.8.8` (avr-gcc 7.3.0-atmel3.6.1-arduino7, avrdude 8.0.0-arduino1), installed under `~/.arduino15`.
+  - `TMPDIR` and `--build-path` were set under `bench/private/`. `--build-cache-path` is deprecated in this version.
+  - Compile: `--fqbn arduino:avr:uno`, rc 0. The sketch uses 3120 bytes of flash (9%) and 301 bytes of globals. Hex sha256 `574e9facc1513d082adacae5828a4a4b77fae798d4286ba562f602f41f1adb50`.
+- **Pre-flash gates (09:10Z):** all four passed:
+  1. One device, `2341:0043`.
+  2. `fuser`: no holder.
+  3. `mmcli -L`: "No modems were found".
+  4. No `usb 1-10` lines since 08:46:33.
+- **Backup:** started 09:10:25Z with `avrdude -C <core>/etc/avrdude.conf -p atmega328p -c arduino -b 115200 -P /dev/ttyACM0 -U flash:r:bench/private/uno-flash-backup-20261207.hex:i`, rc 0, "Reading | 100% 4.28s", 32768 bytes. File sha256 `f5aa04f1a2b2054fc5f82505af1be4237e42d2c258c2d4f5030f3bac5e725ed3`. Private, not in Git.
+- **Backup content (read-only analysis):**
+  - The application area is used up to 21204 bytes, and the bootloader region (0x7E00 and up) holds 496 non-FF bytes.
+  - The compiled stock sketch does **not** match the backup.
+  - The application strings are those of a load-cell calibration program, for example "Start calibration:", "Remove any load applied to the load cell.", "Timeout, check MCU>HX711 wiring and pin designations".
+  - **The installed firmware is not a serial passthrough.** This contradicts O1 (REFERENCES.md:7).
+  - Inference, not verified: this is consistent with B02 getting no `ver` reply, and the 6-byte burst may be that program's start-up output at another rate.
+  - Whether this Uno is the board that carries the AA-30.ZERO is NOT DETERMINABLE from the host.
+- **Upload: NOT RUN.** It was held by this worker before any write, because the backup contradicts the premise of the ruling (a failed passthrough bridge), and the overwrite would erase a different program. The board flash is unchanged.
+- **B02 post-flash rerun: NOT RUN**, because there was no flash.
