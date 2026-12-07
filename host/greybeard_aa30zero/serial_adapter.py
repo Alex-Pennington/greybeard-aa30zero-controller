@@ -36,6 +36,7 @@ import os
 import re
 import subprocess
 
+from .allowlist import check_command
 from .clock import MonotonicClock
 from .profiles import BENCH_FW150, COMPLETION_COUNT_THEN_OK
 from .transaction import COMPLETE, FULL_STEPS, Transaction, run_to_end
@@ -318,6 +319,7 @@ class PySerialTransport:
         return data
 
     def write(self, data):
+        data = check_command(data)      # allow-list first: refused bytes never go out
         if not self.is_open:
             raise TransportError("transport not open")
         try:
