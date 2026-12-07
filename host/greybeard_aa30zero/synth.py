@@ -22,7 +22,6 @@ import cmath
 import math
 
 from . import calibration
-from .analyzer import fmt_mhz
 from .profiles import BENCH_FW150
 from .records import RecordError, parse_record
 from .request import RequestError, validate_request
@@ -32,6 +31,10 @@ C0 = 299_792_458.0
 NP_PER_DB = 1.0 / (20.0 * math.log10(math.e))
 SYNTH_PROFILE = "synthetic"
 SOL_DUT = {"r_ohm": 30.0, "l_henry": 0.25e-6, "c_farad": 400e-12}
+
+
+def fmt_mhz(hz):
+    return f"{hz // 1_000_000}.{hz % 1_000_000:06d}"
 
 
 def error_terms(f_hz):

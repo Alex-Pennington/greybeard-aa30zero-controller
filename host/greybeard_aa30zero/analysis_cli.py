@@ -15,11 +15,15 @@ import json
 from . import SCHEMA_VERSION
 from . import baseline as bl
 from . import cable, calibration, channels, impedance, synth, tdr
-from .export import dumps
 from .sweepdata import AnalysisError, load_sweep, provenance_summary, read_bounded
 
 SCHEMA = f"greybeard-aa30zero/analysis/{SCHEMA_VERSION}"
 EXIT_OK, EXIT_REFUSED = 0, 1
+
+
+def dumps(obj):
+    """JSON without NaN or Infinity (raises ValueError if one slipped through)."""
+    return json.dumps(obj, allow_nan=False, sort_keys=True)
 
 
 def _now():

@@ -11,7 +11,8 @@ for the step response, and an impedance profile. Two modes:
   sign or impedance.
 - lowpass (harmonic grid only, f_k = k * df, k = 1..N): DC is rebuilt from the
   two lowest points, the spectrum is made Hermitian and inverse transformed to a
-  real impulse response; its running sum is the step response s(t), and
+  real impulse response; its running sum, started in the negative-time tail
+  (the last 1/8 of the period), is the step response s(t), and
   Z(t) = Z0 (1 + s) / (1 - s). The DC rebuild is an estimate (flag
   DC_EXTRAPOLATED); the ohm figure is "a rough estimate" [19].
 
@@ -32,6 +33,7 @@ WINDOWS = ("rect", "hann", "blackman")
 # (inference, not from a survey source).
 MAINLOBE_FACTOR = {"rect": 1.0, "hann": 2.0, "blackman": 3.0}
 MIN_POINTS = 8
+NEG_FRACTION = 8            # lowpass: last 1/8 of the period is negative time
 MAX_FFT = 4096
 PEAKS = 5
 RESOLUTION_LABEL = "low resolution: ~c*VF/(2*span)"
@@ -165,15 +167,22 @@ def tdr(freqs, gammas, z0, *, vf=None, window_name="hann", mode="auto", include_
             spec[k] = val
             spec[m - k] = val.conjugate()
         h = [x.real / m for x in fft(spec, inverse=True)]
-        step, acc = [], 0.0
-        for x in h:
+        # The windowed impulse of a reflection at t = 0 spreads to negative time,
+        # which wraps to the end of the period. The last NEG_FRACTION of the
+        # period is taken as negative time: the running sum starts there, and
+        # those samples are not reported (range is reduced to match).
+        neg = m // NEG_FRACTION
+        keep = m - neg
+        acc = sum(h[keep:])
+        step = []
+        for x in h[:keep]:
             acc += x
             step.append(acc)
-        zprof = []
-        for s in step:
-            zprof.append(None if s >= 1 else z0 * (1 + s) / (1 - s))
+        zprof = [None if s >= 1 else z0 * (1 + s) / (1 - s) for s in step]
+        h = h[:keep]
         dt = 1.0 / (m * df)
-        dist = [v * i * dt / 2.0 for i in range(m)]
+        dist = [v * i * dt / 2.0 for i in range(keep)]
+        out["range_m"] = out["range_m"] * keep / m
         out.update(dc_gamma=dc, fft_size=m,
                    peaks=_peaks(dist, [abs(x) for x in h], PEAKS))
         if include_trace:
