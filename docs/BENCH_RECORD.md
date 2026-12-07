@@ -187,3 +187,12 @@ OK
 - **RF state after the run:** UNKNOWN. The device was left plugged in, and Alex, at the bench, is the RF-off method. No independent observer was used (B04 waived by owner).
 - **Result: B03 PASS.** It is one sweep and is not a repeatability or calibration result. **B04: WAIVED BY OWNER.**
 - **Raw log:** `bench/private/b03-sweep-20261207.jsonl`, private.
+
+## BR-2026-12-07-04 — B04-off: one sweep, then `off` once
+
+- **Approval:** Alex's Ruling B, 2026-12-07, question dialog, relayed by the coordinator (ymir). He chose "Test once, dummy load", whose option text read: "One session: a small frx into the dummy load, then `off`, with every byte logged. If it acks, the kiosk gains a software stop after each sweep. You stay the backstop by unplugging." (DECISIONS "Rulings A and B").
+- **Scope:** one session. `ver`, `fq14500000`, `sw1000000`, `frx2`, then `off` CRLF exactly once, only after the trailing `OK` to `frx`. No retry and no second session. `ON` is not sent.
+- **Fixture (owner condition in the ruling, not observed by the agent):** dummy load on the SMA, no antenna, no transmitter path. Alex is the RF-off method, by unplugging the Uno's USB.
+- **Tool:** `host/bench_b04_off.py`, modelled on `bench_b03_sweep.py`. It has the same four pre-open gates, the same 3 s silent window, strict replies and a single-use token. Offline tests: `tests/test_b04_off_tool.py` (fake serial only).
+- **Token:** `bench/private/approvals/B04-off.json`, created by the worker. It records Ruling B as relayed by the coordinator, and is consumed before the open.
+- **What an `OK` to `off` shows:** only that the analyzer accepted the command. It is not independent evidence that RF stopped, so `rf_off_verified` stays false (CAPABILITY_SURVEY §3.2).
