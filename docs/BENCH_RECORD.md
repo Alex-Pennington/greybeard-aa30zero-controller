@@ -113,3 +113,33 @@ The 38400 rate rests on the stock source, not on a measurement.
   - Whether this Uno is the board that carries the AA-30.ZERO is NOT DETERMINABLE from the host.
 - **Upload: NOT RUN.** It was held by this worker before any write, because the backup contradicts the premise of the ruling (a failed passthrough bridge), and the overwrite would erase a different program. The board flash is unchanged.
 - **B02 post-flash rerun: NOT RUN**, because there was no flash.
+
+*Superseded the same day by the upload and rerun below.*
+
+### Upload, 2026-12-07, after Alex's second ruling
+
+- **Ruling:** Alex, 2026-12-07, question dialog, relayed by the coordinator, made with the HX711 backup evidence in front of him: "It's the analyzer's Uno: flash".
+- **Pre-flash gates:** all four passed again. The backup was unchanged (sha256 `f5aa04f1…25ed3`).
+- **Upload, one attempt (09:14:20Z to 09:14:23Z):** `arduino-cli upload --fqbn arduino:avr:uno -p /dev/ttyACM0 --input-dir bench/private/build --verbose`, rc 0.
+  - avrdude 8.0-arduino.1 reported "Device signature = 1E 95 0F", bootloader "HW Version 3, FW Version 4.4", and "3120 bytes of flash written".
+  - **Deviation:** arduino-cli passes `-V` (no verification) unless `--verify` is given, so the upload itself did not verify.
+- **Separate read-only verification (09:14:34Z):** `avrdude ... -U flash:v:<build>/AA-30_ZERO_serial_repeater.ino.hex:i`, rc 0, "3120 bytes of flash verified". This was a read only, with no second write.
+- **Result: PASS.** The Uno now runs RigExpert's stock repeater, commit e3ae122. The backup of the previous load-cell program is kept privately.
+
+### B02 rerun after the flash, 2026-12-07: PASS
+
+- **Gates:** all four passed immediately before the open. `host/bench_b02_ver.py` was unchanged.
+- **Session:** `python3 -I host/bench_b02_ver.py /dev/ttyACM0 bench/private/b02-ver-20261207-postflash.jsonl`, rc 0, 09:14:41Z to 09:14:47Z, 38400 8N1, one open.
+- **Bytes sent:** once, `76 65 72 0d 0a` (`ver` CR LF). Nothing else was written.
+
+| t (s) | event | bytes (hex) |
+|---|---|---|
+| 0.000277 | open | |
+| 3.011131 | tx | `76 65 72 0d 0a` |
+| 3.031394 | rx | `41 41 2d 33 30 20 5a 45 52 4f 20 31 35 30 0d 0a` |
+| 6.034278 | close, after 3 s with no further rx | |
+
+- **Verbatim reply:** `AA-30 ZERO 150\r\n`, 16 bytes, about 20 ms after the send. The command was not echoed. The reply is CRLF-terminated, and the lowercase command was accepted.
+- **Silent window:** no bytes were received. **Reset:** indirect only, since the DTR-asserting open is expected to reset the Uno, and the board was not observed.
+- **After the session:** no re-enumeration of `usb 1-10`, `mmcli -L` reported no modems, ModemManager logged nothing, and `fuser` showed no holder.
+- **Result: PASS.** Deviations: the pre-open gate revision, as for the first session.

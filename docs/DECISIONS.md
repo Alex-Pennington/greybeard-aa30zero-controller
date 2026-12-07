@@ -41,3 +41,9 @@ Record decision, evidence, approval and linked tests; all unknown physical value
 - **Evidence that supersedes the 2026-12-07 "stock example installed" entry above.** A flash readback (BENCH_RECORD BR-2026-12-07-02) shows the Uno holds a load-cell calibration program with HX711 strings. It does not hold a RigExpert bridge. Owner report O1 and the "Stock RigExpert example" ruling therefore do not describe the installed firmware.
 - **Effect on D02.** The installed program's serial rate is NOT DETERMINABLE. 38400 remains the stock bridge's rate, not this board's current rate.
 - **Status.** The flash was held before any write, pending the owner's decision with this evidence. The backup is kept privately.
+
+## D01/D02/D03 update — 2026-12-07, after the flash
+
+- **D01.** Alex ruled, with the HX711 backup evidence in front of him: "It's the analyzer's Uno: flash". The Uno now runs RigExpert's stock `AA-30_ZERO_serial_repeater.ino`, commit e3ae122, built with arduino:avr 1.8.8 (3120 bytes). This was read back and verified against the build hex (BENCH_RECORD BR-2026-12-07-02). The previous program is kept as a private backup.
+- **D02.** Host 38400 8N1 is now measured: B02 got a valid reply at that rate. The analyzer side is the sketch's SoftwareSerial, RX on D4 and TX on D7. Inference: because a reply arrived over D4/D7, the analyzer is on its default UART2. The jumper was not inspected. The reset behaviour is still unverified.
+- **D03.** `ver` returned `AA-30 ZERO 150` with CRLF, no echo, and accepted lowercase. The firmware string is "150". Case handling for other commands and their echo behaviour are not established, and fq, sw and frx stay held.

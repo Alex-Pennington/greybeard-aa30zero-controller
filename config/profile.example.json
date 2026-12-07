@@ -5,13 +5,13 @@
   "physical_control_allowed": false,
   "installed_bridge": {
     "board": "Arduino Uno (owner reported)",
-    "firmware": "not a serial passthrough: flash readback 2026-12-07 holds a load-cell (HX711) calibration program; see BENCH_RECORD BR-2026-12-07-02",
-    "host_baud": null,
+    "firmware": "RigExpert AA-30_ZERO_serial_repeater.ino, github.com/RigExpertDev/AA-30.ZERO e3ae122, flashed and verified 2026-12-07",
+    "host_baud": 38400,
     "native_baud_documented": 38400,
     "uart_selection": null,
     "reset_behavior": null
   },
-  "device_firmware": null,
+  "device_firmware": "AA-30 ZERO 150",
   "frx_count_mode": null,
   "completion_behavior": null,
   "rf_off_verified": false,
