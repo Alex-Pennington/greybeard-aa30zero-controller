@@ -78,3 +78,27 @@ Command, from the repo root: `python3 -m unittest discover -s tests -v`. Python 
 
 - **Mutation check.** Two injected defects were each caught: `post_sweep_off` sending regardless of sweep status (1 failure), and the lock taken shared instead of exclusive (2 failures).
 - **Not covered.** The standing path and `--off-after-sweep` have never run against the device through the kiosk command. Only `bench_b04_off.py` has (BR-2026-12-07-04).
+
+## Physical gates B01–B07 — status 2026-12-07
+
+> *Superseded 2026-12-07: "Physical gates (not authorized by this plan)" above still holds for
+> this plan. B01 to B04 have since been run, or waived, under Alex's separate rulings
+> (DECISIONS.md). The "M1 host results" section names branch feat/m1-host-tool, and that branch is
+> now merged to `main`.*
+
+The bench sessions were narrower than some of the gate definitions above. The second column says
+where they differ.
+
+| Gate | Result | What was and was not covered | Record |
+|---|---|---|---|
+| B01 inventory | PASS with deviation | The USB identity was read from sysfs and udev. The firmware was read back in BR-02 and found to be an HX711 program, not a bridge, so "preserve firmware" was overridden by ruling. `ID_MM_DEVICE_IGNORE` is absent, and the coordinator revised the gate. | BR-2026-12-07-01, -02 |
+| B02 power/serial/reset | Serial: PASS. Reset and power: NOT RUN | `ver` → `AA-30 ZERO 150` at 38400 8N1, after a first FAIL on the HX711 program. The reset on open is indirect only. The power arrangement is inferred, not isolated or observed. | BR-2026-12-07-01, -02; DECISIONS D02 |
+| B03 passive load, first RF | PASS | One `frx2` into the dummy load, which is the owner's report and was not observed. No transmitter is connected, also by owner attestation. | BR-2026-12-07-03 |
+| B04 count/timeout/completion; RF-off | Count and completion: observed. RF-off: WAIVED BY OWNER | N+1 followed by `OK` in three sweeps. `off` → `OK` twice (B04-off PASS for "is `off` acknowledged"). No independent RF observer. Timeout behaviour on the device was not exercised. | BR-2026-12-07-03, -04, -05 |
+| B05 calibration, repeatability | NOT RUN | No calibration standards. One-off readings vary by about 1.5 ohm between runs, and the cause is NOT DETERMINABLE. | BR-2026-12-07-05 |
+| B06 shared-antenna isolation | NOT RUN | Excluded by Ruling A. | DECISIONS "Rulings A and B" |
+| B07 integration, final review | NOT RUN | The kiosk call is described in host/README.md and not built in greybeard-ale-public. | host/README.md |
+
+The first real run of the kiosk `sweep` command (standing approval, 60 kHz–30 MHz, `frx50`,
+51 records, then `off` → `OK`) is BR-2026-12-07-05. It is the only run of `PySerialTransport`
+against the device. The "Serial adapter" and "Not covered" bullets above predate it.
