@@ -4,6 +4,13 @@ Status: DRAFT. Alex ruled for B03/B04, 2026-12-07: "Hold; plan it after B02". B0
 (BENCH_RECORD BR-2026-12-07-02, reply `AA-30 ZERO 150`). This plan needs a separate agent's
 adversarial review and then Alex's RF approval. Until both exist, no `fq`, `sw` or `frx` is sent.
 
+**Status update 2026-12-07.** The DRAFT status line above is superseded:
+- **B03: PASS.** One sweep went into the dummy load (BENCH_RECORD BR-2026-12-07-03).
+- **B04: WAIVED BY OWNER, not passed.** No independent RF-off evidence was taken (BR-2026-12-07-03).
+- **B04-off: PASS** for its objective, under Alex's Ruling B. `off` after a completed `frx2` got
+  `OK` on firmware 150 (BR-2026-12-07-04). This shows the command was accepted. RF-off is still not
+  independently verified.
+
 ## 1. RF-off method
 
 **No stop command is documented.** The manufacturer's table lists `ver`, `fq`, `sw` and `frx`
