@@ -143,3 +143,9 @@ The 38400 rate rests on the stock source, not on a measurement.
 - **Silent window:** no bytes were received. **Reset:** indirect only, since the DTR-asserting open is expected to reset the Uno, and the board was not observed.
 - **After the session:** no re-enumeration of `usb 1-10`, `mmcli -L` reported no modems, ModemManager logged nothing, and `fuser` showed no holder.
 - **Result: PASS.** Deviations: the pre-open gate revision, as for the first session.
+
+## BR-2026-12-07-03 — B03 first sweep and B04
+
+- **Approval for B03:** Alex, 2026-12-07, in his own words, relayed by the coordinator: "no need to be so worried, I have used this device before. plese proceed. it i need to i wull unplug it." The coordinator reads this as approval of B03, with Alex as the RF-off method (USB unplug) and no independent observer.
+- **B04: WAIVED BY OWNER.** This is not PASS. No independent RF-off evidence was taken.
+- **B03: NOT RUN yet.** The tool `host/bench_b03_sweep.py` was written and dry-run offline against a fake serial object only: no port and no hardware. It waits for the coordinator's go.

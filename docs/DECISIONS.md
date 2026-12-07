@@ -47,3 +47,10 @@ Record decision, evidence, approval and linked tests; all unknown physical value
 - **D01.** Alex ruled, with the HX711 backup evidence in front of him: "It's the analyzer's Uno: flash". The Uno now runs RigExpert's stock `AA-30_ZERO_serial_repeater.ino`, commit e3ae122, built with arduino:avr 1.8.8 (3120 bytes). This was read back and verified against the build hex (BENCH_RECORD BR-2026-12-07-02). The previous program is kept as a private backup.
 - **D02.** Host 38400 8N1 is now measured: B02 got a valid reply at that rate. The analyzer side is the sketch's SoftwareSerial, RX on D4 and TX on D7. Inference: because a reply arrived over D4/D7, the analyzer is on its default UART2. The jumper was not inspected. The reset behaviour is still unverified.
 - **D03.** `ver` returned `AA-30 ZERO 150` with CRLF, no echo, and accepted lowercase. The firmware string is "150". Case handling for other commands and their echo behaviour are not established, and fq, sw and frx stay held.
+
+## B03/B04 ruling — 2026-12-07
+
+- **Alex, 2026-12-07, in his own words, relayed by the coordinator:** "no need to be so worried, I have used this device before. plese proceed. it i need to i wull unplug it."
+- **Coordinator's reading, not his words.** This approves B03, the first sweep (`fq14500000`, `sw1000000`, `frx2`) into the dummy load, as drafted in RF_PLAN.md §3. Alex is the RF-off method, by unplugging the Uno's USB. He accepts that no independent RF observer exists today.
+- **B04 is WAIVED BY OWNER, not passed.** There is still no independent RF-off evidence, and whether RF stops after FRX remains NOT DETERMINABLE.
+- **Tool.** `host/bench_b03_sweep.py` requires a single-use token naming this ruling and consumes it before opening the port. It was not run when written. The run waits for the coordinator's go after the RF_PLAN review.
