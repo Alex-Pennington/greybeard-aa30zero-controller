@@ -53,6 +53,10 @@ section 9 says what would answer it.
   limited to 60 kHz to 170 MHz [18, `analyzer/analyzerparameters.h:343-344`]. Inference: the
   identification string changed with firmware 2.0, and software that matches on the string treats
   the two differently. One community parser expects exactly the form `AA-30 ZERO <digits>` [28].
+- Three observations in this survey come from that one project, on firmware 2.0 over a
+  hardware UART [21]: the ceiling of about 700 points, the changed identification string, and
+  the need for `ON` before a sweep. None of the three was observed on firmware 150 through the
+  Uno bridge, and none should be assumed to hold there.
 - The vendor describes the board as "a standard AA-30 analyzer only without enclosure, LCD
   display and keypad" [4]. The schematic shows an STM32F070CBT6 controller, an Si5351A clock
   generator, a 74AC04 buffer, an ADG779 switch, an SA612A mixer and an LMV324 filter stage [6].
@@ -171,9 +175,11 @@ off.
 
 ### 4.2 Second UART
 
-The board has two UARTs. UART1 is on Arduino pins D0/D1 and UART2 on D4/D7. "By default, UART2
-is used", and solder jumpers select the other [3]. The stock repeater uses UART2 through a
-software serial port [17].
+The board has two UARTs. The vendor page gives them as "UART1 (pins 0/TX1 and 2/RX1)" and
+"UART2 (pins 4/TX2 and 7/RX2)" [3]. "By default, UART2 is used", and solder jumpers select the
+other [3]. The stock repeater uses UART2 through a software serial port [17]. One project
+describes UART1 as D0/D1 and wires it that way to an Uno R4 Minima [21]; that pin pair is its
+author's wiring, not the vendor's statement.
 
 Uses others have made of this:
 
@@ -454,7 +460,7 @@ Gamma = (Z - Z0)/(Z + Z0), SWR, return loss.
 
 ### U21. Use above 30 MHz
 
-- Evidence: a RigExpert engineer wrote that with AntScope the board "works up to 230 Megahertz"
+- Evidence: a QRZ forum thread started by UT2UM says that with AntScope the board "works up to 230 Megahertz"
   after a configuration change, that AntScope2 allows 170 MHz, and that "artifacts are formed on
   the graph at frequencies of about 112 and 150 MHz" [13]. The vendor blog repeats 100 kHz to
   170 MHz [11]. A community author says recent firmware removed the limit and that results at
@@ -522,9 +528,11 @@ hardware.
 
 ### 7.4 Sweep size and data integrity
 
-- Reports of the largest workable sweep disagree: AntScope2 asks for up to 1000 points [18]; a
-  logger uses `frx1000` [22]; one author on firmware 2.0 reports "Practical max" about 700 and a
-  stall at `frx800` [21]; a fork provides a setting to split large sweeps into several [19].
+- Reports of the largest workable sweep disagree: a logger uses `frx1000` [22]; one author on
+  firmware 2.0 reports "Practical max" about 700 and a stall at `frx800` [21]; a fork provides a
+  setting to split large sweeps into several [19]. AntScope2 gives no sweep limit: its points
+  box allows up to 999999 [18, `mainwindow.ui:455`], and its 1000 is the cap on the TDR sweep
+  only (`TDR_MAXPOINTS`, U10).
   The limit on firmware 150 through a 38400 software UART is NOT DETERMINABLE.
 - The stock repeater has no buffering beyond the Arduino library's own. One author wrote a
   buffered replacement for that reason [20]. Flashing the bridge is outside this survey.
@@ -554,7 +562,7 @@ hardware.
 | Line ending | CR or LF "but not both" [1] | CR LF in ZERO examples [3] | Bench record: CR LF works |
 | `ON` needed before a sweep | Yes on firmware 2.0 [21] | Not sent by vendor ZERO code [17], [25] | Bench record: data without `ON` |
 | Single-frequency sweep | Added in 2.0 [2] | `SW0` in the 2017 vendor sketch [17] | Neither. ND-04 |
-| Largest sweep | 1000 [18], [22] | about 700 [21] | Neither. ND-05 |
+| Largest sweep | 1000 [22] | about 700 [21] | Neither. ND-05 |
 | AntScope2 licence | GPL version 3 text in `LICENSE.txt` [18] | "MIT-licensed" per [20] and an MIT notice quoted there | The file in the repository at the cited commit |
 
 ## 9. NOT DETERMINABLE register
