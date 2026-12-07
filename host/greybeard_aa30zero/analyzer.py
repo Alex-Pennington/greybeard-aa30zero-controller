@@ -61,7 +61,7 @@ class SyntheticAnalyzer:
                  trailing_ok=False, load=None, ack_delay_s=0.02,
                  first_record_delay_s=0.08, record_interval_s=0.05,
                  record_times_s=None, reply_override=None, frx_hook=None,
-                 open_noise=None):
+                 open_noise=None, open_noise_delay_s=0.1):
         self.ver = ver
         self.count_mode = count_mode
         self.trailing_ok = trailing_ok
@@ -73,6 +73,7 @@ class SyntheticAnalyzer:
         self.reply_override = reply_override or {}
         self.frx_hook = frx_hook
         self.open_noise = open_noise
+        self.open_noise_delay_s = open_noise_delay_s
         self.center_hz = None
         self.span_hz = None
         self.frx_count = 0
@@ -81,7 +82,7 @@ class SyntheticAnalyzer:
 
     def on_open(self, now):
         if self.open_noise:
-            return [(now + 1.7, self.open_noise)]
+            return [(now + self.open_noise_delay_s, self.open_noise)]
         return []
 
     def receive(self, data, now):
@@ -146,7 +147,7 @@ class SyntheticAnalyzer:
         if self.frx_hook is not None:
             lines = self.frx_hook(lines)
         out = []
-        recs = [ln for ln in lines]
+        recs = list(lines)
         if self.record_times_s is not None and len(self.record_times_s) >= 1:
             # Replay timing: spread lines over the given chunk times; the last
             # chunk carries every remaining line (the OK rides with the last record).
