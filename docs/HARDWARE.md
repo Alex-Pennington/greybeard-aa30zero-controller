@@ -16,3 +16,26 @@ S1–S2 identify UART1 pins 0/TX1, 2/RX1 and UART2 pins 4/TX2, 7/RX2 (analyzer p
 
 ## RF safety boundary
 No documented safe external transmitter input rating established from cited specifications. +13 dBm is output, not input tolerance. Never insert board inline between exciter/PA/tuner and antenna. Initial hardware use only in physically isolated rated passive test fixture with no transmitter path; no live work by coding agent. Future shared antenna path requires separate qualified RF switch/isolation design, power-rated components, independent interlock, verified position feedback and external RF/absence detection. Calculate required isolation only after manufacturer-approved allowable input and transient limits established; no guessed dB target. Analyze switching transients, relay welding, power loss, other transmitters and lightning/static risk. Mechanical switch command does not prove route isolation. No software-only protection, no direct GPIO power switching, no assumed safe terminator. Do not use the Uno passthrough as the independent safety controller. Optional separate controller and hardware inhibit, subject to approval.
+
+## Bench facts established — 2026-12-07
+
+> *Superseded 2026-12-07: the first paragraph above. The Uno did not run a serial passthrough: it
+> held an HX711 load-cell program. It now runs RigExpert's stock repeater by Alex's ruling, so
+> "preserve hardware and firmware ... not automatic readback or upload" no longer describes the
+> bridge (BENCH_RECORD BR-2026-12-07-02; DECISIONS "D01/D02/D03 update"). The RF safety boundary
+> above was overridden for the single B03 sweep (DECISIONS "B03 override"). Ruling A allows
+> bench, dummy-load kiosk sweeps with no antenna (DECISIONS "Rulings A and B"). Both rest on the
+> owner's attestation of the fixture, not on observation.*
+
+| Fact | Value | Basis |
+|---|---|---|
+| Uno | Arduino Uno R3, USB `2341:0043`, `cdc_acm`, `/dev/ttyACM0` `root:dialout 0660` | BR-2026-12-07-01 (observed) |
+| Uno firmware | RigExpert `AA-30_ZERO_serial_repeater.ino`, commit e3ae122, 3120 bytes, verified by readback | BR-2026-12-07-02 (observed) |
+| Host link | 38400 8N1, no flow control; `ver` answered at that rate | DECISIONS "D01/D02/D03 update" (measured) |
+| Analyzer UART | The repeater uses D4 (RX) and D7 (TX), which match the default UART2. The jumper was not inspected. | DECISIONS D02 (inference) |
+| Analyzer firmware | `AA-30 ZERO 150` | BR-2026-12-07-02 (observed) |
+| Reset on open | expected from DTR; the board was not observed | BR-2026-12-07-02 (unverified) |
+| Analyzer power | from the Uno's USB-fed 5 V rail | RF_PLAN §1 (inference, not observed) |
+| Fixture | dummy load on the SMA, no antenna, no transmitter path | owner attestation in BR-2026-12-07-03 to -05 (not observed) |
+| Response time | `ver`, `fq`, `sw` and `off` answer in about 10–20 ms. `frx2` takes 244 ms, and `frx50` takes 3.94 s (about 77–81 ms per point). | BR-2026-12-07-03, -05 (observed) |
+| Readings into the fixture | R 56.9–58.9 ohm, X −2.2 to +0.03 ohm, uncalibrated | BR-2026-12-07-03 to -05 (observed; the cause of the offset from 50 ohm is NOT DETERMINABLE) |
