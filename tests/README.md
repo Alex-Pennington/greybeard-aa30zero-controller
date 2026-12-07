@@ -13,8 +13,7 @@ From the repo root, with Python 3.11 or later and no extra packages (pyserial is
 python3 -m unittest discover -s tests -v
 ```
 
-The expected summary is `Ran 166 tests` / `OK`, exit 0 (VERIFICATION.md, "Standing approval and
-post-sweep `off`"). To run one file, keep `discover`, because the tests import
+The expected summary is `Ran 191 tests` / `OK`, exit 0. To run one file, keep `discover`, because the tests import
 `tests/support.py` as a top-level module:
 
 ```sh
@@ -56,13 +55,15 @@ results are in [VERIFICATION](../docs/VERIFICATION.md).
 | A03 | test_b03_replay.py | 3 | replay of the B03 records (BENCH_RECORD BR-2026-12-07-03); SWR 1.179175 against 50 ohm for 58.825234−j1.480794 | — |
 | A04 | test_standing_approval.py | 16 | Ruling A standing file (exact match, not consumed), sweep lock (`BUSY`, held for the run, released after a failure), `approval_basis` on every output, post-sweep `off` (once, only after COMPLETE, reply verbatim, never `rf_off_verified`) | — |
 | A05 | test_b04_off_tool.py | 11 | `bench_b04_off.py` against a fake serial: `off` once after the trailing `OK`, nothing after a missing `OK`, reply verbatim, gates, single-use token | — |
+| A06 | test_command_allowlist.py | 11 | write-boundary allow-list: only `ver`, `off`, `fq`/`sw`/`frx` plus digits, CRLF, ASCII, at most 16 bytes; `BOOTLOADER`, `FLASH*`, `on`, upper case, embedded CR/LF and non-ASCII refused before any byte goes out, on MockTransport and on PySerialTransport with a stand-in port object; the bench scripts' fixed bytes pass | 02 |
+| A07 | test_ready_requires_safety.py | 7 | READY only with a valid safety observation; unsafe identify stops in CONFIGURE and `measure` refuses with the safety reason; no automatic promotion; a safety loss while READY latches FAULT; `jsonl --scenario unsafe` | 07, 08, 19 |
+| A08 | test_sweep_lock_all_runs.py | 7 | per-run-token runs take the sweep lock: `BUSY` before checks, consumption or open, token kept; lock held for the whole run and released after a refusal; token and standing runs share one lock | — |
 
-The per-file counts above come from counting `def test_` in each file; together they make the 166.
+The per-file counts above come from counting `def test_` in each file; together they make the 191.
 
 ## Mutation checks
 
-These were run by the workers who wrote the suites and are recorded in VERIFICATION.md. They were
-not rerun for this file.
+These were run by the workers who wrote the suites. They were not rerun for this file.
 
 - **M1 suite** (VERIFICATION.md, "M1 host results"). Four injected defects, each caught by at least
   one failing test:
@@ -74,6 +75,11 @@ not rerun for this file.
   Two injected defects:
   - `post_sweep_off` sending regardless of sweep status (1 failure);
   - the sweep lock taken shared instead of exclusive (2 failures).
+- **Write-boundary allow-list** (not yet recorded in VERIFICATION.md). 20 mutants of `allowlist.py` and of
+  the two transport write paths, run against `test_command_allowlist.py`. 18 were caught. The two
+  that survived are equivalent: `\d` in place of `[0-9]` (a bytes pattern matches ASCII digits
+  only), and `>=` in place of `>` on the 16-byte bound (the pattern already caps a command at
+  14 bytes).
 
 ## Not covered
 
